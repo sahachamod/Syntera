@@ -1,0 +1,41 @@
+---
+# Application
+app_name: "{{project_name}}"
+app_port: 3000
+app_env: production
+app_repo: "https://github.com/your-org/{{project_name}}.git"
+app_version: main
+
+# Database
+db_type: "{{db_type}}"
+{{#if (eq db_type "postgres")}}
+db_port: 5432
+db_name: "{{project_name}}"
+db_user: "syntara"
+{{/if}}
+{{#if (eq db_type "mysql")}}
+db_port: 3306
+db_name: "{{project_name}}"
+db_user: "syntara"
+{{/if}}
+{{#if (eq db_type "mongodb")}}
+db_port: 27017
+db_name: "{{project_name}}"
+{{/if}}
+
+# Docker
+docker_compose_version: "2.24"
+
+# Security
+ufw_allowed_ports:
+  - 22
+  - 80
+  - 443
+  - "{{"{{"}}app_port{{"}}"}}"
+
+fail2ban_enabled: true
+auto_updates_enabled: true
+
+# Monitoring
+node_exporter_enabled: true
+promtail_enabled: false

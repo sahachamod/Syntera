@@ -1,0 +1,16 @@
+use syntara_core::prelude::*;
+
+pub async fn index(_req: Request) -> Response {
+    Response::json(serde_json::json!({
+        "name": "{{project_name}}",
+        "version": "0.1.0",
+        "status": "running"
+    }))
+}
+
+pub async fn health(_req: Request) -> Response {
+    Response::json(serde_json::json!({
+        "status": "healthy",
+        "timestamp": chrono::Utc::now().to_rfc3339()
+    }))
+}

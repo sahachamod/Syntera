@@ -1,0 +1,30 @@
+use syntara_orm::prelude::*;
+use serde::{Deserialize, Serialize};
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Serialize, Deserialize, Model)]
+#[syntara(table = "{{table_name}}")]
+pub struct {{PascalName}} {
+    #[syntara(primary_key)]
+    pub id: Uuid,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl {{PascalName}} {
+    pub fn new() -> Self {
+        let now = Utc::now();
+        Self {
+            id: Uuid::new_v4(),
+            created_at: now,
+            updated_at: now,
+        }
+    }
+}
+
+impl Default for {{PascalName}} {
+    fn default() -> Self {
+        Self::new()
+    }
+}

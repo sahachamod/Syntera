@@ -1,0 +1,27 @@
+[workspace]
+resolver = "2"
+members = [
+    "syntara-cli",
+    "syntara-core",
+    "syntara-crypto",
+    "syntara-orm",
+    "syntara-macros",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Syntara Framework Contributors"]
+description = "Syntara - A production-grade, security-first full-stack web framework"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+async-trait = "0.1"

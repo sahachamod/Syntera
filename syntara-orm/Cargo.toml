@@ -1,0 +1,47 @@
+[package]
+name = "syntara-orm"
+version.workspace = true
+edition.workspace = true
+description = "Syntara Framework - Multi-database ORM with migrations and query builder"
+
+[dependencies]
+syntara-crypto = { path = "../syntara-crypto" }
+
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+async-trait.workspace = true
+
+# SQL databases
+sqlx = { version = "0.8.6", features = [
+    "runtime-tokio-rustls",
+    "postgres",
+    "mysql",
+    "sqlite",
+    "chrono",
+    "uuid",
+    "json",
+    "migrate",
+] }
+
+# MongoDB
+mongodb = { version = "3" }
+
+# Redis
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+
+# Query building
+sea-query = { version = "0.32", features = ["backend-postgres", "backend-mysql", "backend-sqlite"] }
+sea-query-binder = { version = "0.7", features = ["sqlx-postgres", "sqlx-mysql", "sqlx-sqlite"] }
+
+# Utilities
+dotenvy = "0.15"
+url = "2"
+rand = "0.8"
+base64 = "0.22"
+futures-core = "0.3"
+tokio-stream = "0.1"

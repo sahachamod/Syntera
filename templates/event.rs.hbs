@@ -1,0 +1,27 @@
+use syntara_core::events::Event;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct {{PascalName}}Event {
+    pub payload: serde_json::Value,
+    pub timestamp: chrono::DateTime<chrono::Utc>,
+}
+
+impl Event for {{PascalName}}Event {
+    fn name(&self) -> &str {
+        "{{snake_name}}"
+    }
+
+    fn payload(&self) -> serde_json::Value {
+        self.payload.clone()
+    }
+}
+
+impl {{PascalName}}Event {
+    pub fn new(payload: serde_json::Value) -> Self {
+        Self {
+            payload,
+            timestamp: chrono::Utc::now(),
+        }
+    }
+}

@@ -1,0 +1,37 @@
+use syntara_core::jobs::{Job, JobContext, JobError};
+
+pub struct {{PascalName}}Job {
+    pub data: serde_json::Value,
+}
+
+#[async_trait]
+impl Job for {{PascalName}}Job {
+    fn name(&self) -> &str {
+        "{{snake_name}}_job"
+    }
+
+    fn queue(&self) -> &str {
+        "default"
+    }
+
+    fn max_retries(&self) -> u32 {
+        3
+    }
+
+    fn timeout_seconds(&self) -> u64 {
+        300
+    }
+
+    async fn handle(&self, ctx: &JobContext) -> Result<(), JobError> {
+        tracing::info!("Processing {{PascalName}}Job");
+
+        // TODO: implement job logic
+
+        tracing::info!("{{PascalName}}Job completed");
+        Ok(())
+    }
+
+    async fn failed(&self, error: &JobError) {
+        tracing::error!("{{PascalName}}Job failed: {}", error);
+    }
+}

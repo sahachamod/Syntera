@@ -1,0 +1,50 @@
+FROM lukemathwalker/cargo-chef:latest-rust-1 AS chef
+WORKDIR /app
+
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+COPY --from=planner /app/recipe.json recipe.json
+RUN cargo chef cook --release --recipe-path recipe.json
+COPY . .
+RUN cargo build --release --bin {{project_name}}
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libssl3 \
+    libpq5 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -r syntara && useradd -r -g syntara -d /app -s /sbin/nologin syntara
+
+WORKDIR /app
+
+COPY --from=builder /app/target/release/{{project_name}} /app/{{project_name}}
+COPY --from=builder /app/static /app/static
+COPY --from=builder /app/views /app/views
+COPY --from=builder /app/migrations /app/migrations
+
+RUN chown -R syntara:syntara /app
+
+USER syntara
+
+ENV APP_ENV=production
+ENV APP_PORT=3000
+ENV RUST_LOG=info
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:3000/health || exit 1
+
+LABEL org.opencontainers.image.title="{{project_name}}" \
+      org.opencontainers.image.description="Built with Syntara Framework" \
+      org.opencontainers.image.vendor="{{project_name}}" \
+      org.opencontainers.image.source="https://github.com/{{project_name}}/{{project_name}}"
+
+ENTRYPOINT ["/app/{{project_name}}"]

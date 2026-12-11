@@ -1,0 +1,220 @@
+---
+# Syntara Framework - Database Provisioning Role
+
+{{#if (eq db_type "postgres")}}
+- name: Install PostgreSQL
+  apt:
+    name:
+      - postgresql
+      - postgresql-contrib
+      - python3-psycopg2
+    state: present
+
+- name: Start and enable PostgreSQL
+  service:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Create database user
+  community.postgresql.postgresql_user:
+    name: "{{"{{"}}db_user | default('syntara'){{"}}"}}"
+    password: "{{"{{"}}db_password{{"}}"}}"
+    role_attr_flags: CREATEDB,NOSUPERUSER
+    state: present
+  become_user: postgres
+
+- name: Create database
+  community.postgresql.postgresql_db:
+    name: "{{"{{"}}db_name{{"}}"}}"
+    owner: "{{"{{"}}db_user | default('syntara'){{"}}"}}"
+    encoding: UTF-8
+    state: present
+  become_user: postgres
+
+- name: Configure PostgreSQL to listen on all interfaces
+  lineinfile:
+    path: /etc/postgresql/16/main/postgresql.conf
+    regexp: "{{ '{{' }} item.regexp {{ '}}' }}"
+    line: "{{ '{{' }} item.line {{ '}}' }}"
+  loop:
+    - { regexp: "^#?listen_addresses", line: "listen_addresses = '*'" }
+    - { regexp: "^#?shared_buffers", line: "shared_buffers = '256MB'" }
+    - { regexp: "^#?effective_cache_size", line: "effective_cache_size = '768MB'" }
+    - { regexp: "^#?max_connections", line: "max_connections = 100" }
+    - { regexp: "^#?log_min_duration_statement", line: "log_min_duration_statement = 1000" }
+  notify: restart postgresql
+
+- name: Allow remote connections
+  lineinfile:
+    path: /etc/postgresql/16/main/pg_hba.conf
+    line: "host all all 10.0.0.0/8 scram-sha-256"
+  notify: restart postgresql
+{{/if}}
+
+{{#if (eq db_type "mysql")}}
+- name: Install MySQL
+  apt:
+    name:
+      - mysql-server
+      - python3-mysqldb
+    state: present
+
+- name: Start and enable MySQL
+  service:
+    name: mysql
+    state: started
+    enabled: true
+
+- name: Create database
+  community.mysql.mysql_db:
+    name: "{{"{{"}}db_name{{"}}"}}"
+    state: present
+
+- name: Create database user
+  community.mysql.mysql_user:
+    name: "{{"{{"}}db_user | default('syntara'){{"}}"}}"
+    password: "{{"{{"}}db_password{{"}}"}}"
+    priv: "{{"{{"}}db_name{{"}}"}}.*:ALL"
+    host: "%"
+    state: present
+
+- name: Tune MySQL performance
+  copy:
+    dest: /etc/mysql/mysql.conf.d/syntara.cnf
+    content: |
+      [mysqld]
+      innodb_buffer_pool_size = 256M
+      innodb_log_file_size = 64M
+      max_connections = 100
+      slow_query_log = 1
+      long_query_time = 1
+      bind-address = 0.0.0.0
+    mode: "0644"
+  notify: restart mysql
+{{/if}}
+
+{{#if (eq db_type "mongodb")}}
+- name: Import MongoDB GPG key
+  apt_key:
+    url: https://www.mongodb.org/static/pgp/server-7.0.asc
+    state: present
+
+- name: Add MongoDB repository
+  apt_repository:
+    repo: "deb https://repo.mongodb.org/apt/ubuntu {{"{{"}}ansible_distribution_release{{"}}"}}/mongodb-org/7.0 multiverse"
+    state: present
+
+- name: Install MongoDB
+  apt:
+    name: mongodb-org
+    state: present
+
+- name: Start and enable MongoDB
+  service:
+    name: mongod
+    state: started
+    enabled: true
+
+- name: Configure MongoDB
+  copy:
+    dest: /etc/mongod.conf
+    content: |
+      storage:
+        dbPath: /var/lib/mongodb
+        journal:
+          enabled: true
+      systemLog:
+        destination: file
+        logAppend: true
+        path: /var/log/mongodb/mongod.log
+      net:
+        port: 27017
+        bindIp: 0.0.0.0
+      security:
+        authorization: enabled
+    mode: "0644"
+  notify: restart mongod
+{{/if}}
+
+# --- Redis (always installed as cache layer) ---
+
+- name: Install Redis
+  apt:
+    name: redis-server
+    state: present
+
+- name: Configure Redis
+  lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: "{{ '{{' }} item.regexp {{ '}}' }}"
+    line: "{{ '{{' }} item.line {{ '}}' }}"
+  loop:
+    - { regexp: "^bind ", line: "bind 127.0.0.1 -::1" }
+    - { regexp: "^# maxmemory ", line: "maxmemory 128mb" }
+    - { regexp: "^# maxmemory-policy", line: "maxmemory-policy allkeys-lru" }
+    - { regexp: "^appendonly", line: "appendonly yes" }
+  notify: restart redis
+
+- name: Start and enable Redis
+  service:
+    name: redis-server
+    state: started
+    enabled: true
+
+# --- Automated Backups ---
+
+- name: Create backup script
+  copy:
+    dest: "/opt/backup-db.sh"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      BACKUP_DIR="/opt/{{"{{"}}app_name{{"}}"}}/backups"
+      TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+      mkdir -p "$BACKUP_DIR"
+
+      {{#if (eq db_type "postgres")}}
+      PGPASSWORD="{{"{{"}}db_password{{"}}"}}" pg_dump -h 127.0.0.1 -U {{"{{"}}db_user | default('syntara'){{"}}"}} {{"{{"}}db_name{{"}}"}} | gzip > "$BACKUP_DIR/pg_${TIMESTAMP}.sql.gz"
+      {{/if}}
+      {{#if (eq db_type "mysql")}}
+      mysqldump -u {{"{{"}}db_user | default('syntara'){{"}}"}} -p{{"{{"}}db_password{{"}}"}} {{"{{"}}db_name{{"}}"}} | gzip > "$BACKUP_DIR/mysql_${TIMESTAMP}.sql.gz"
+      {{/if}}
+      {{#if (eq db_type "mongodb")}}
+      mongodump --uri="mongodb://{{"{{"}}db_user | default('syntara'){{"}}"}}:{{"{{"}}db_password{{"}}"}}@127.0.0.1:27017/{{"{{"}}db_name{{"}}"}}" --gzip --archive="$BACKUP_DIR/mongo_${TIMESTAMP}.gz"
+      {{/if}}
+
+      find "$BACKUP_DIR" -name "*.gz" -mtime +7 -delete
+      echo "[$(date)] Backup completed"
+    mode: "0750"
+
+- name: Schedule daily backup
+  cron:
+    name: "{{"{{"}}app_name{{"}}"}} database backup"
+    minute: "0"
+    hour: "3"
+    job: "/opt/backup-db.sh >> /var/log/{{"{{"}}app_name{{"}}"}}/backup.log 2>&1"
+    user: root
+
+# --- Handlers ---
+
+handlers:
+  - name: restart postgresql
+    service:
+      name: postgresql
+      state: restarted
+
+  - name: restart mysql
+    service:
+      name: mysql
+      state: restarted
+
+  - name: restart mongod
+    service:
+      name: mongod
+      state: restarted
+
+  - name: restart redis
+    service:
+      name: redis-server
+      state: restarted

@@ -1,0 +1,26 @@
+---
+- name: Provision {{project_name}} infrastructure
+  hosts: all
+  become: true
+
+  vars_files:
+    - group_vars/all.yml
+
+  pre_tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+
+  roles:
+    - role: security
+      tags: [security]
+    - role: database
+      tags: [database]
+      when: "'db' in group_names"
+    - role: app
+      tags: [app]
+      when: "'app' in group_names"
+    - role: monitoring
+      tags: [monitoring]

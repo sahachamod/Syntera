@@ -1,0 +1,49 @@
+use syntara_core::prelude::*;
+use serde::{Deserialize, Serialize};
+
+pub struct {{PascalName}}Controller;
+
+impl {{PascalName}}Controller {
+    pub async fn index(_req: Request) -> Result<Response, AppError> {
+        let items = vec![];  // TODO: fetch from service
+        Ok(Response::json(serde_json::json!({
+            "data": items,
+            "meta": { "total": 0 }
+        })))
+    }
+
+    pub async fn show(req: Request) -> Result<Response, AppError> {
+        let id = req.param("id")?;
+        // TODO: fetch by id
+        Ok(Response::json(serde_json::json!({
+            "data": { "id": id }
+        })))
+    }
+
+    pub async fn store(req: Request) -> Result<Response, AppError> {
+        let body = req.json::<serde_json::Value>().await?;
+        // TODO: validate and create
+        Ok(Response::created(serde_json::json!({
+            "data": body,
+            "message": "{{PascalName}} created successfully"
+        })))
+    }
+
+    pub async fn update(req: Request) -> Result<Response, AppError> {
+        let id = req.param("id")?;
+        let body = req.json::<serde_json::Value>().await?;
+        // TODO: validate and update
+        Ok(Response::json(serde_json::json!({
+            "data": { "id": id },
+            "message": "{{PascalName}} updated successfully"
+        })))
+    }
+
+    pub async fn destroy(req: Request) -> Result<Response, AppError> {
+        let id = req.param("id")?;
+        // TODO: delete by id
+        Ok(Response::json(serde_json::json!({
+            "message": "{{PascalName}} deleted successfully"
+        })))
+    }
+}

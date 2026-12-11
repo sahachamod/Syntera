@@ -1,0 +1,283 @@
+---
+# Syntara Framework - Application Deployment Role
+
+# --- Docker Installation ---
+
+- name: Install Docker dependencies
+  apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+    state: present
+
+- name: Add Docker GPG key
+  apt_key:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    state: present
+
+- name: Add Docker repository
+  apt_repository:
+    repo: "deb https://download.docker.com/linux/ubuntu {{"{{"}}ansible_distribution_release{{"}}"}} stable"
+    state: present
+
+- name: Install Docker
+  apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-compose-plugin
+    state: present
+
+- name: Start and enable Docker
+  service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Add deploy user to docker group
+  user:
+    name: "{{"{{"}}ansible_user{{"}}"}}"
+    groups: docker
+    append: true
+
+# --- Application Setup ---
+
+- name: Create application directories
+  file:
+    path: "{{ '{{' }} item {{ '}}' }}"
+    state: directory
+    owner: "{{"{{"}}ansible_user{{"}}"}}"
+    group: "{{"{{"}}ansible_user{{"}}"}}"
+    mode: '0755'
+  loop:
+    - /opt/{{project_name}}
+    - /opt/{{project_name}}/logs
+    - /opt/{{project_name}}/backups
+    - /opt/{{project_name}}/data
+
+- name: Deploy environment file
+  template:
+    src: env.j2
+    dest: /opt/{{project_name}}/.env
+    owner: "{{"{{"}}ansible_user{{"}}"}}"
+    mode: '0600'
+  notify: restart app
+
+- name: Deploy docker-compose file
+  template:
+    src: docker-compose.yml.j2
+    dest: /opt/{{project_name}}/docker-compose.yml
+    owner: "{{"{{"}}ansible_user{{"}}"}}"
+    mode: '0644'
+  notify: restart app
+
+# --- Docker Network ---
+
+- name: Create Docker network
+  community.docker.docker_network:
+    name: syntara-network
+    state: present
+
+# --- Nginx Reverse Proxy ---
+
+- name: Install Nginx
+  apt:
+    name: nginx
+    state: present
+
+- name: Configure Nginx reverse proxy
+  copy:
+    dest: /etc/nginx/sites-available/{{project_name}}
+    content: |
+      upstream syntara_backend {
+          server 127.0.0.1:{{"{{"}}app_port | default(3000){{"}}"}};
+          keepalive 32;
+      }
+
+      server {
+          listen 80;
+          server_name {{"{{"}}domain_name | default('_'){{"}}"}};
+
+          # Security headers
+          add_header X-Frame-Options "SAMEORIGIN" always;
+          add_header X-Content-Type-Options "nosniff" always;
+          add_header X-XSS-Protection "1; mode=block" always;
+          add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+          add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" always;
+
+          # Gzip compression
+          gzip on;
+          gzip_vary on;
+          gzip_min_length 1024;
+          gzip_types text/plain text/css application/json application/javascript text/xml application/xml;
+
+          # Request limits
+          client_max_body_size 50m;
+          client_body_timeout 60s;
+          client_header_timeout 60s;
+
+          location / {
+              proxy_pass http://syntara_backend;
+              proxy_http_version 1.1;
+              proxy_set_header Upgrade $http_upgrade;
+              proxy_set_header Connection "upgrade";
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $scheme;
+              proxy_connect_timeout 60s;
+              proxy_send_timeout 60s;
+              proxy_read_timeout 60s;
+          }
+
+          location /health {
+              proxy_pass http://syntara_backend/health;
+              access_log off;
+          }
+
+          location ~* \.(jpg|jpeg|png|gif|ico|css|js|woff2?)$ {
+              expires 7d;
+              add_header Cache-Control "public, immutable";
+              proxy_pass http://syntara_backend;
+          }
+
+          access_log /var/log/nginx/{{project_name}}_access.log;
+          error_log /var/log/nginx/{{project_name}}_error.log;
+      }
+    mode: "0644"
+  notify: restart nginx
+
+- name: Enable Nginx site
+  file:
+    src: /etc/nginx/sites-available/{{project_name}}
+    dest: /etc/nginx/sites-enabled/{{project_name}}
+    state: link
+  notify: restart nginx
+
+- name: Remove default Nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: restart nginx
+
+# --- SSL with Let's Encrypt ---
+
+- name: Setup SSL with Certbot
+  block:
+    - name: Install Certbot
+      apt:
+        name:
+          - certbot
+          - python3-certbot-nginx
+        state: present
+
+    - name: Obtain SSL certificate
+      command: >
+        certbot --nginx
+        -d {{"{{"}}domain_name{{"}}"}}
+        --non-interactive
+        --agree-tos
+        -m {{"{{"}}ssl_email{{"}}"}}
+      args:
+        creates: /etc/letsencrypt/live/{{"{{"}}domain_name{{"}}"}}/fullchain.pem
+
+    - name: Setup auto-renewal
+      cron:
+        name: "certbot renewal"
+        minute: "0"
+        hour: "3"
+        weekday: "1"
+        job: "certbot renew --quiet --post-hook 'systemctl reload nginx'"
+  when:
+    - enable_ssl | default(false)
+    - domain_name | default('') | length > 0
+    - ssl_email | default('') | length > 0
+
+# --- Application Systemd Service ---
+
+- name: Create app systemd service
+  copy:
+    dest: /etc/systemd/system/{{project_name}}.service
+    content: |
+      [Unit]
+      Description={{project_name}} Syntara Application
+      Requires=docker.service
+      After=docker.service network-online.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      WorkingDirectory=/opt/{{project_name}}
+      ExecStart=/usr/bin/docker compose up -d
+      ExecStop=/usr/bin/docker compose down
+      ExecReload=/usr/bin/docker compose restart
+      User={{"{{"}}ansible_user{{"}}"}}
+      TimeoutStartSec=120
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+  notify: systemd reload
+
+- name: Enable and start application service
+  systemd:
+    name: "{{project_name}}"
+    enabled: yes
+    state: started
+    daemon_reload: yes
+
+# --- Log Rotation ---
+
+- name: Configure application log rotation
+  copy:
+    content: |
+      /opt/{{project_name}}/logs/*.log {
+        daily
+        rotate 14
+        compress
+        delaycompress
+        missingok
+        notifempty
+        create 0640 {{"{{"}}ansible_user{{"}}"}} {{"{{"}}ansible_user{{"}}"}}
+      }
+    dest: /etc/logrotate.d/{{project_name}}
+    mode: "0644"
+
+# --- Health Check ---
+
+- name: Wait for application to become healthy
+  uri:
+    url: "http://127.0.0.1:{{"{{"}}app_port | default(3000){{"}}"}}/health"
+    method: GET
+    status_code: 200
+  register: health
+  until: health.status == 200
+  retries: 30
+  delay: 5
+  ignore_errors: yes
+
+- name: Report application status
+  debug:
+    msg: >
+      Application {{ '{{' }} 'is healthy' if health.status == 200 else 'failed to start - check logs at /opt/' + project_name + '/logs/' {{ '}}' }}
+
+# --- Handlers ---
+
+handlers:
+  - name: restart app
+    systemd:
+      name: "{{project_name}}"
+      state: restarted
+
+  - name: restart nginx
+    service:
+      name: nginx
+      state: restarted
+
+  - name: systemd reload
+    systemd:
+      daemon_reload: yes

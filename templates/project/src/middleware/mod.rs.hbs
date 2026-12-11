@@ -1,0 +1,8 @@
+use syntara_core::middleware::MiddlewareStack;
+
+pub fn register(stack: &mut MiddlewareStack) {
+    stack.add("cors", syntara_core::middleware::builtin::Cors);
+    stack.add("rate_limit", syntara_core::middleware::builtin::RateLimit::default());
+    stack.add("logger", syntara_core::middleware::builtin::RequestLogger);
+    stack.add("security_headers", syntara_core::middleware::builtin::SecurityHeaders);
+}

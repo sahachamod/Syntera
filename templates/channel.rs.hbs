@@ -1,0 +1,31 @@
+use syntara_core::websocket::{Channel, ChannelContext, Message};
+
+pub struct {{PascalName}}Channel;
+
+#[async_trait]
+impl Channel for {{PascalName}}Channel {
+    fn name(&self) -> &str {
+        "{{snake_name}}"
+    }
+
+    async fn on_connect(&self, ctx: &ChannelContext) -> Result<(), Box<dyn std::error::Error>> {
+        tracing::info!("Client connected to {{PascalName}}Channel: {}", ctx.client_id());
+        Ok(())
+    }
+
+    async fn on_message(&self, ctx: &ChannelContext, msg: Message) -> Result<Option<Message>, Box<dyn std::error::Error>> {
+        tracing::debug!("{{PascalName}}Channel received: {:?}", msg);
+
+        // TODO: process message and optionally respond
+        // ctx.broadcast(Message::text("Hello from {{PascalName}}Channel")).await?;
+
+        Ok(Some(Message::text(format!(
+            r#"{{"channel":"{{snake_name}}","received":true}}"#
+        ))))
+    }
+
+    async fn on_disconnect(&self, ctx: &ChannelContext) -> Result<(), Box<dyn std::error::Error>> {
+        tracing::info!("Client disconnected from {{PascalName}}Channel: {}", ctx.client_id());
+        Ok(())
+    }
+}

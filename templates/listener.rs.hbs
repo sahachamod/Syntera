@@ -1,0 +1,23 @@
+use syntara_core::events::{Event, Listener};
+
+pub struct {{PascalName}}Listener;
+
+#[async_trait]
+impl Listener for {{PascalName}}Listener {
+    fn event(&self) -> &str {
+        {{#if event_name}}
+        "{{event_name}}"
+        {{else}}
+        "{{snake_name}}"
+        {{/if}}
+    }
+
+    async fn handle(&self, event: &dyn Event) -> Result<(), Box<dyn std::error::Error>> {
+        tracing::info!("{{PascalName}}Listener handling event: {}", event.name());
+
+        let payload = event.payload();
+        // TODO: process event
+
+        Ok(())
+    }
+}

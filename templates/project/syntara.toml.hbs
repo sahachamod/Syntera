@@ -1,0 +1,54 @@
+[app]
+name = "{{project_name}}"
+version = "0.1.0"
+env = "development"
+
+[server]
+host = "127.0.0.1"
+port = 3000
+workers = 0  # 0 = auto (number of CPU cores)
+
+[database]
+driver = "{{db_type}}"
+pool_size = 10
+timeout = 30
+
+[crypto]
+default_hasher = "{{crypto_mode}}"
+pqc_enabled = true
+pqc_kem = "kyber1024"
+pqc_sign = "dilithium5"
+encryption = "aes-256-gcm"
+key_rotation_days = 90
+
+[auth]
+jwt_secret_env = "APP_KEY"
+jwt_expiry = 3600
+refresh_expiry = 604800
+
+[cors]
+allowed_origins = ["*"]
+allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+allowed_headers = ["Content-Type", "Authorization"]
+max_age = 86400
+
+[rate_limit]
+requests_per_minute = 60
+burst = 10
+
+[logging]
+level = "info"
+format = "json"
+file = "logs/app.log"
+
+[mail]
+driver = "smtp"
+host = "localhost"
+port = 587
+
+[session]
+driver = "cookie"
+lifetime = 120
+secure = true
+
+[plugins]

@@ -1,0 +1,191 @@
+---
+# Syntara Framework - Monitoring & Observability Role
+
+- name: Create monitoring directory
+  file:
+    path: /opt/monitoring
+    state: directory
+    mode: '0755'
+
+# --- Node Exporter (system metrics) ---
+
+- name: Install Node Exporter
+  when: node_exporter_enabled | default(true)
+  block:
+    - name: Download Node Exporter
+      get_url:
+        url: https://github.com/prometheus/node_exporter/releases/download/v1.7.0/node_exporter-1.7.0.linux-amd64.tar.gz
+        dest: /tmp/node_exporter.tar.gz
+
+    - name: Extract Node Exporter
+      unarchive:
+        src: /tmp/node_exporter.tar.gz
+        dest: /opt/monitoring
+        remote_src: true
+
+    - name: Create Node Exporter systemd service
+      copy:
+        content: |
+          [Unit]
+          Description=Prometheus Node Exporter
+          After=network.target
+
+          [Service]
+          Type=simple
+          User=nobody
+          ExecStart=/opt/monitoring/node_exporter-1.7.0.linux-amd64/node_exporter \
+            --collector.systemd \
+            --collector.processes
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+        dest: /etc/systemd/system/node_exporter.service
+        mode: "0644"
+
+    - name: Start Node Exporter
+      systemd:
+        name: node_exporter
+        state: started
+        enabled: true
+        daemon_reload: true
+
+# --- Docker Logging ---
+
+- name: Configure Docker logging driver
+  copy:
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": {
+          "max-size": "10m",
+          "max-file": "5",
+          "tag": "{{"{{"}}{{".Name"}}{{"}}"}}"
+        }
+      }
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  notify: restart docker
+
+# --- Application Health Monitoring ---
+
+- name: Create health check script
+  copy:
+    dest: /opt/monitoring/healthcheck.sh
+    content: |
+      #!/bin/bash
+      APP_URL="http://127.0.0.1:{{"{{"}}app_port | default(3000){{"}}"}}/health"
+      LOG="/var/log/{{project_name}}/healthcheck.log"
+      TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
+
+      STATUS=$(curl -sf -w '%{http_code}' -o /dev/null "$APP_URL" --max-time 10 2>/dev/null)
+
+      if [ "$STATUS" != "200" ]; then
+        echo "[$TIMESTAMP] UNHEALTHY - HTTP $STATUS" >> "$LOG"
+        # Restart the app if 3 consecutive failures
+        FAILURES=$(tail -5 "$LOG" | grep -c "UNHEALTHY")
+        if [ "$FAILURES" -ge 3 ]; then
+          echo "[$TIMESTAMP] RESTARTING - $FAILURES consecutive failures" >> "$LOG"
+          systemctl restart {{project_name}} 2>> "$LOG"
+        fi
+      else
+        echo "[$TIMESTAMP] HEALTHY" >> "$LOG"
+      fi
+    mode: "0755"
+
+- name: Schedule health checks
+  cron:
+    name: "{{project_name}} health check"
+    minute: "*/2"
+    job: "/opt/monitoring/healthcheck.sh"
+
+# --- Disk Space Monitoring ---
+
+- name: Create disk space alert script
+  copy:
+    dest: /opt/monitoring/disk-alert.sh
+    content: |
+      #!/bin/bash
+      THRESHOLD=85
+      LOG="/var/log/{{project_name}}/disk-alert.log"
+      TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
+
+      USAGE=$(df / | awk 'NR==2 {gsub(/%/, "", $5); print $5}')
+
+      if [ "$USAGE" -gt "$THRESHOLD" ]; then
+        echo "[$TIMESTAMP] ALERT: Disk usage at ${USAGE}% (threshold: ${THRESHOLD}%)" >> "$LOG"
+        # Clean Docker artifacts
+        docker system prune -f --filter "until=72h" >> "$LOG" 2>&1
+      fi
+    mode: "0755"
+
+- name: Schedule disk space monitoring
+  cron:
+    name: "{{project_name}} disk monitor"
+    minute: "0"
+    hour: "*/4"
+    job: "/opt/monitoring/disk-alert.sh"
+
+# --- Log Aggregation ---
+
+- name: Create log aggregation script
+  copy:
+    dest: /opt/monitoring/collect-logs.sh
+    content: |
+      #!/bin/bash
+      APP_LOG_DIR="/var/log/{{project_name}}"
+      mkdir -p "$APP_LOG_DIR"
+
+      # Collect Docker container logs
+      docker logs {{project_name}} --since 24h > "$APP_LOG_DIR/docker-stdout.log" 2> "$APP_LOG_DIR/docker-stderr.log" 2>/dev/null || true
+
+      # Compress old logs
+      find "$APP_LOG_DIR" -name "*.log" -size +50M -exec gzip {} \;
+      find "$APP_LOG_DIR" -name "*.gz" -mtime +30 -delete
+    mode: "0755"
+
+- name: Schedule daily log collection
+  cron:
+    name: "{{project_name}} log collection"
+    minute: "30"
+    hour: "2"
+    job: "/opt/monitoring/collect-logs.sh"
+
+# --- System Resource Alerting ---
+
+- name: Create resource monitoring script
+  copy:
+    dest: /opt/monitoring/resource-alert.sh
+    content: |
+      #!/bin/bash
+      LOG="/var/log/{{project_name}}/resources.log"
+      TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
+
+      CPU_USAGE=$(top -bn1 | grep "Cpu(s)" | awk '{print int($2)}')
+      MEM_TOTAL=$(free -m | awk '/Mem:/ {print $2}')
+      MEM_USED=$(free -m | awk '/Mem:/ {print $3}')
+      MEM_PCT=$((MEM_USED * 100 / MEM_TOTAL))
+      DOCKER_CONTAINERS=$(docker ps -q | wc -l)
+      LOAD=$(uptime | awk -F'load average: ' '{print $2}' | cut -d',' -f1 | xargs)
+
+      echo "[$TIMESTAMP] CPU=${CPU_USAGE}% MEM=${MEM_PCT}% (${MEM_USED}/${MEM_TOTAL}MB) LOAD=${LOAD} CONTAINERS=${DOCKER_CONTAINERS}" >> "$LOG"
+
+      if [ "$CPU_USAGE" -gt 90 ] || [ "$MEM_PCT" -gt 90 ]; then
+        echo "[$TIMESTAMP] WARNING: High resource usage detected" >> "$LOG"
+      fi
+    mode: "0755"
+
+- name: Schedule resource monitoring
+  cron:
+    name: "{{project_name}} resource monitor"
+    minute: "*/5"
+    job: "/opt/monitoring/resource-alert.sh"
+
+# --- Handlers ---
+
+handlers:
+  - name: restart docker
+    service:
+      name: docker
+      state: restarted

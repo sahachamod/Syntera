@@ -1,0 +1,113 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - .:/app
+      - cargo-cache:/usr/local/cargo/registry
+      - target-cache:/app/target
+    env_file:
+      - .env
+    environment:
+      - SYNTARA_ENV=development
+      - RUST_LOG=debug
+    depends_on:
+{{#if (eq db_type "sqlite")}}
+      []
+{{else}}
+      db:
+        condition: service_healthy
+{{/if}}
+    networks:
+      - syntara-dev
+
+{{#if (eq db_type "postgres")}}
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-{{project_name}}}
+      POSTGRES_USER: ${DB_USERNAME:-syntara}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-syntara}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - syntara-dev
+{{/if}}
+{{#if (eq db_type "mysql")}}
+  db:
+    image: mysql:8
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-{{project_name}}}
+      MYSQL_USER: ${DB_USERNAME:-syntara}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - db-data:/var/lib/mysql
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - syntara-dev
+{{/if}}
+{{#if (eq db_type "mongodb")}}
+  db:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_DATABASE: ${DB_DATABASE:-{{project_name}}}
+    volumes:
+      - db-data:/data/db
+    ports:
+      - "${DB_PORT:-27017}:27017"
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh --quiet
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - syntara-dev
+{{/if}}
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - syntara-dev
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - syntara-dev
+
+networks:
+  syntara-dev:
+    driver: bridge
+
+volumes:
+  db-data:
+  cargo-cache:
+  target-cache:

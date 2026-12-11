@@ -1,0 +1,89 @@
+---
+# Syntara Framework - Zero-downtime deployment playbook for {{project_name}}
+# Usage:
+#   ansible-playbook deploy.yml                              # Deploy latest
+#   ansible-playbook deploy.yml -e "docker_image_tag=v1.2.0" # Deploy specific version
+#   ansible-playbook deploy.yml -e "rollback=true"           # Rollback to previous
+
+- name: Deploy {{project_name}}
+  hosts: app
+  become: true
+  serial: 1
+
+  vars_files:
+    - group_vars/all.yml
+
+  tasks:
+    - name: Check current app health before deploy
+      uri:
+        url: "http://localhost:{{"{{"}}app_port{{"}}"}}/health"
+        status_code: 200
+      register: pre_health
+      ignore_errors: true
+
+    - name: Pull latest code
+      git:
+        repo: "{{"{{"}}app_repo{{"}}"}}"
+        dest: /opt/{{project_name}}
+        version: "{{"{{"}}app_version | default('main'){{"}}"}}"
+        force: true
+      when: not (rollback | default(false))
+
+    - name: Build Docker image
+      community.docker.docker_image:
+        name: "{{project_name}}"
+        tag: "{{"{{"}}docker_image_tag | default('latest'){{"}}"}}"
+        source: build
+        build:
+          path: /opt/{{project_name}}
+          dockerfile: docker/Dockerfile
+      when: not (rollback | default(false))
+
+    - name: Stop old containers
+      community.docker.docker_compose_v2:
+        project_src: /opt/{{project_name}}
+        files:
+          - docker/docker-compose.yml
+        state: absent
+      ignore_errors: true
+
+    - name: Run database migrations
+      command: >
+        docker compose -f docker/docker-compose.yml run --rm app
+        ./syntara db:migrate --force
+      args:
+        chdir: /opt/{{project_name}}
+      when: not (rollback | default(false))
+      ignore_errors: true
+
+    - name: Start application
+      community.docker.docker_compose_v2:
+        project_src: /opt/{{project_name}}
+        files:
+          - docker/docker-compose.yml
+        state: present
+        pull: "never"
+
+    - name: Wait for health check
+      uri:
+        url: "http://localhost:{{"{{"}}app_port{{"}}"}}/health"
+        status_code: 200
+      register: health
+      until: health.status == 200
+      retries: 30
+      delay: 5
+
+    - name: Prune old Docker images
+      command: docker image prune -af --filter "until=72h"
+      ignore_errors: true
+
+    - name: Record deployment
+      lineinfile:
+        path: /opt/{{project_name}}/deployments.log
+        line: "{{"{{"}}ansible_date_time.iso8601{{"}}"}} | tag={{"{{"}}docker_image_tag | default('latest'){{"}}"}} | host={{"{{"}}inventory_hostname{{"}}"}} | status=success"
+        create: true
+      ignore_errors: true
+
+    - name: Verify deployment
+      debug:
+        msg: "{{project_name}} deployed successfully on {{"{{"}}inventory_hostname{{"}}"}}"

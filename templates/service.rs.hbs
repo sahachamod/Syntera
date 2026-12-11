@@ -1,0 +1,37 @@
+use syntara_core::prelude::*;
+use syntara_orm::prelude::*;
+
+pub struct {{PascalName}}Service {
+    db: DatabaseConnection,
+}
+
+impl {{PascalName}}Service {
+    pub fn new(db: DatabaseConnection) -> Self {
+        Self { db }
+    }
+
+    pub async fn find_all(&self) -> Result<Vec<serde_json::Value>, AppError> {
+        // TODO: implement query
+        Ok(vec![])
+    }
+
+    pub async fn find_by_id(&self, id: &str) -> Result<Option<serde_json::Value>, AppError> {
+        // TODO: implement query
+        Ok(None)
+    }
+
+    pub async fn create(&self, data: serde_json::Value) -> Result<serde_json::Value, AppError> {
+        // TODO: implement insert
+        Ok(data)
+    }
+
+    pub async fn update(&self, id: &str, data: serde_json::Value) -> Result<serde_json::Value, AppError> {
+        // TODO: implement update
+        Ok(data)
+    }
+
+    pub async fn delete(&self, id: &str) -> Result<bool, AppError> {
+        // TODO: implement delete
+        Ok(true)
+    }
+}

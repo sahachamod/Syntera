@@ -1,0 +1,17 @@
+use syntara_core::prelude::*;
+use syntara_core::middleware::Middleware;
+
+pub struct {{PascalName}}Middleware;
+
+#[async_trait]
+impl Middleware for {{PascalName}}Middleware {
+    async fn handle(&self, req: Request, next: Next<'_>) -> Result<Response, AppError> {
+        // Before request
+        tracing::debug!("{{PascalName}}Middleware: processing request");
+
+        let response = next.run(req).await?;
+
+        // After request
+        Ok(response)
+    }
+}

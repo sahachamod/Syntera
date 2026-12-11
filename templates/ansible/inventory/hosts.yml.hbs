@@ -1,0 +1,15 @@
+---
+all:
+  children:
+    app:
+      hosts:
+        app-server-1:
+          ansible_host: 0.0.0.0  # Replace with your server IP
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+    db:
+      hosts:
+        db-server-1:
+          ansible_host: 0.0.0.0  # Replace with your database server IP
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa

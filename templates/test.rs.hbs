@@ -1,0 +1,51 @@
+use syntara_core::testing::*;
+
+#[tokio::test]
+async fn test_{{snake_name}}_index() {
+    let app = TestApp::new().await;
+    let response = app.get("/api/v1/{{snake_name}}").send().await;
+
+    assert_eq!(response.status(), 200);
+    let body: serde_json::Value = response.json().await;
+    assert!(body["data"].is_array());
+}
+
+#[tokio::test]
+async fn test_{{snake_name}}_show() {
+    let app = TestApp::new().await;
+    let response = app.get("/api/v1/{{snake_name}}/1").send().await;
+
+    assert_eq!(response.status(), 200);
+}
+
+#[tokio::test]
+async fn test_{{snake_name}}_store() {
+    let app = TestApp::new().await;
+    let response = app
+        .post("/api/v1/{{snake_name}}")
+        .json(serde_json::json!({}))
+        .send()
+        .await;
+
+    assert_eq!(response.status(), 201);
+}
+
+#[tokio::test]
+async fn test_{{snake_name}}_update() {
+    let app = TestApp::new().await;
+    let response = app
+        .put("/api/v1/{{snake_name}}/1")
+        .json(serde_json::json!({}))
+        .send()
+        .await;
+
+    assert_eq!(response.status(), 200);
+}
+
+#[tokio::test]
+async fn test_{{snake_name}}_destroy() {
+    let app = TestApp::new().await;
+    let response = app.delete("/api/v1/{{snake_name}}/1").send().await;
+
+    assert_eq!(response.status(), 200);
+}

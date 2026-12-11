@@ -1,0 +1,28 @@
+use syntara_core::prelude::*;
+use syntara_core::auth::Guard;
+
+pub struct {{PascalName}}Guard;
+
+#[async_trait]
+impl Guard for {{PascalName}}Guard {
+    async fn check(&self, req: &Request) -> Result<bool, AppError> {
+        let token = req
+            .header("Authorization")
+            .and_then(|h| h.strip_prefix("Bearer "));
+
+        match token {
+            Some(token) => {
+                // TODO: validate token
+                Ok(!token.is_empty())
+            }
+            None => Ok(false),
+        }
+    }
+
+    fn unauthorized_response(&self) -> Response {
+        Response::unauthorized(serde_json::json!({
+            "error": "Unauthorized",
+            "message": "Valid authentication credentials are required"
+        }))
+    }
+}

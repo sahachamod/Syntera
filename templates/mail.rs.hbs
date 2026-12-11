@@ -1,0 +1,39 @@
+use syntara_core::mail::{Mailable, MailEnvelope};
+
+pub struct {{PascalName}}Mail {
+    pub to: String,
+    pub data: serde_json::Value,
+}
+
+impl Mailable for {{PascalName}}Mail {
+    fn envelope(&self) -> MailEnvelope {
+        MailEnvelope {
+            to: vec![self.to.clone()],
+            subject: "{{PascalName}} Notification".to_string(),
+            ..Default::default()
+        }
+    }
+
+    fn body(&self) -> String {
+        // TODO: use a template engine for rich HTML emails
+        format!(
+            r#"<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+  <h1>{{{{PascalName}}}}</h1>
+  <p>This is an automated notification.</p>
+  <pre>{}</pre>
+</body>
+</html>"#,
+            serde_json::to_string_pretty(&self.data).unwrap_or_default()
+        )
+    }
+
+    fn text(&self) -> String {
+        format!(
+            "{{PascalName}} Notification\n\n{}",
+            serde_json::to_string_pretty(&self.data).unwrap_or_default()
+        )
+    }
+}

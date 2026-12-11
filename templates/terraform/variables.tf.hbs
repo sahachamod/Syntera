@@ -1,0 +1,65 @@
+variable "project_name" {
+  type    = string
+  default = "{{project_name}}"
+}
+
+variable "environment" {
+  type    = string
+  default = "production"
+}
+
+variable "aws_region" {
+  type    = string
+  default = "us-east-1"
+}
+
+variable "vpc_cidr" {
+  type    = string
+  default = "10.0.0.0/16"
+}
+
+variable "db_instance_class" {
+  type    = string
+  default = "db.t3.micro"
+}
+
+variable "db_name" {
+  type    = string
+  default = "{{project_name}}"
+}
+
+variable "db_username" {
+  type      = string
+  default   = "syntara"
+  sensitive = true
+}
+
+variable "app_image" {
+  type    = string
+  default = "{{project_name}}:latest"
+}
+
+variable "app_port" {
+  type    = number
+  default = 3000
+}
+
+variable "desired_count" {
+  type    = number
+  default = 2
+}
+
+variable "cpu" {
+  type    = number
+  default = 256
+}
+
+variable "memory" {
+  type    = number
+  default = 512
+}
+
+variable "app_key" {
+  type      = string
+  sensitive = true
+}

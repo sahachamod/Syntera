@@ -1,0 +1,22 @@
+use syntara_orm::prelude::*;
+use syntara_orm::seeder::Seeder;
+
+pub struct {{PascalName}}Seeder;
+
+#[async_trait]
+impl Seeder for {{PascalName}}Seeder {
+    async fn run(&self, db: &DatabaseConnection) -> Result<(), SeederError> {
+        tracing::info!("Seeding {{table_name}}...");
+
+        // TODO: insert seed data
+        // db.execute(
+        //     Query::insert()
+        //         .into("{{table_name}}")
+        //         .columns(["id", "created_at", "updated_at"])
+        //         .values([uuid::Uuid::new_v4().into(), chrono::Utc::now().into(), chrono::Utc::now().into()])
+        // ).await?;
+
+        tracing::info!("{{PascalName}} seeding complete");
+        Ok(())
+    }
+}
