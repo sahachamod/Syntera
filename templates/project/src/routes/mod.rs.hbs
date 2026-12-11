@@ -1,10 +1,2 @@
-use syntara_core::router::Router;
-
-pub fn register(router: &mut Router) {
-    router.get("/", "HomeController@index");
-    router.get("/health", "HealthController@check");
-
-    router.group("/api/v1", |api| {
-        api.middleware("auth");
-    });
-}
+pub mod api;
+pub mod web;

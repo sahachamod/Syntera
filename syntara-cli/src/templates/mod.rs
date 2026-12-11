@@ -1,6 +1,5 @@
 use handlebars::{Handlebars, handlebars_helper};
 use serde::Serialize;
-use std::collections::HashMap;
 
 handlebars_helper!(pascal_helper: |s: String| {
     super::commands::to_pascal_case(&s)
@@ -91,15 +90,82 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_helper("table_name", Box::new(table_name_helper));
         hbs.register_helper("eq", Box::new(eq_helper));
 
+        // ── Core project files ──
         hbs.register_template_string("project/Cargo.toml", include_str!("../../../templates/project/Cargo.toml.hbs"))?;
         hbs.register_template_string("project/syntara.toml", include_str!("../../../templates/project/syntara.toml.hbs"))?;
         hbs.register_template_string("project/.env", include_str!("../../../templates/project/.env.hbs"))?;
         hbs.register_template_string("project/.gitignore", include_str!("../../../templates/project/.gitignore.hbs"))?;
         hbs.register_template_string("project/src/main.rs", include_str!("../../../templates/project/src/main.rs.hbs"))?;
+        hbs.register_template_string("project/src/lib.rs", include_str!("../../../templates/project/src/lib.rs.hbs"))?;
+
+        // ── Bootstrap ──
+        hbs.register_template_string("project/src/bootstrap/mod.rs", include_str!("../../../templates/project/src/bootstrap/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/bootstrap/app.rs", include_str!("../../../templates/project/src/bootstrap/app.rs.hbs"))?;
+
+        // ── App structure (Laravel's app/) ──
+        hbs.register_template_string("project/src/app/mod.rs", include_str!("../../../templates/project/src/app/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/mod.rs", include_str!("../../../templates/project/src/app/http/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/controllers/mod.rs", include_str!("../../../templates/project/src/app/http/controllers/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/controllers/home_controller.rs", include_str!("../../../templates/project/src/app/http/controllers/home_controller.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/controllers/health_controller.rs", include_str!("../../../templates/project/src/app/http/controllers/health_controller.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/middleware/mod.rs", include_str!("../../../templates/project/src/app/http/middleware/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/middleware/authenticate.rs", include_str!("../../../templates/project/src/app/http/middleware/authenticate.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/middleware/cors_config.rs", include_str!("../../../templates/project/src/app/http/middleware/cors_config.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/requests/mod.rs", include_str!("../../../templates/project/src/app/http/requests/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/models/mod.rs", include_str!("../../../templates/project/src/app/models/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/models/user.rs", include_str!("../../../templates/project/src/app/models/user.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/services/mod.rs", include_str!("../../../templates/project/src/app/services/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/events/mod.rs", include_str!("../../../templates/project/src/app/events/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/listeners/mod.rs", include_str!("../../../templates/project/src/app/listeners/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/jobs/mod.rs", include_str!("../../../templates/project/src/app/jobs/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/mail/mod.rs", include_str!("../../../templates/project/src/app/mail/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/guards/mod.rs", include_str!("../../../templates/project/src/app/guards/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/policies/mod.rs", include_str!("../../../templates/project/src/app/policies/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/providers/mod.rs", include_str!("../../../templates/project/src/app/providers/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/providers/app_service_provider.rs", include_str!("../../../templates/project/src/app/providers/app_service_provider.rs.hbs"))?;
+
+        // ── Config ──
+        hbs.register_template_string("project/src/config/mod.rs", include_str!("../../../templates/project/src/config/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/config/app.rs", include_str!("../../../templates/project/src/config/app.rs.hbs"))?;
+        hbs.register_template_string("project/src/config/database.rs", include_str!("../../../templates/project/src/config/database.rs.hbs"))?;
+        hbs.register_template_string("project/src/config/auth.rs", include_str!("../../../templates/project/src/config/auth.rs.hbs"))?;
+        hbs.register_template_string("project/src/config/crypto.rs", include_str!("../../../templates/project/src/config/crypto.rs.hbs"))?;
+        hbs.register_template_string("project/src/config/mail.rs", include_str!("../../../templates/project/src/config/mail.rs.hbs"))?;
+        hbs.register_template_string("project/src/config/cors.rs", include_str!("../../../templates/project/src/config/cors.rs.hbs"))?;
+
+        // ── Routes ──
         hbs.register_template_string("project/src/routes/mod.rs", include_str!("../../../templates/project/src/routes/mod.rs.hbs"))?;
-        hbs.register_template_string("project/src/controllers/mod.rs", include_str!("../../../templates/project/src/controllers/mod.rs.hbs"))?;
-        hbs.register_template_string("project/src/models/mod.rs", include_str!("../../../templates/project/src/models/mod.rs.hbs"))?;
-        hbs.register_template_string("project/src/middleware/mod.rs", include_str!("../../../templates/project/src/middleware/mod.rs.hbs"))?;
+        hbs.register_template_string("project/src/routes/web.rs", include_str!("../../../templates/project/src/routes/web.rs.hbs"))?;
+        hbs.register_template_string("project/src/routes/api.rs", include_str!("../../../templates/project/src/routes/api.rs.hbs"))?;
+
+        // ── Database ──
+        hbs.register_template_string("project/database/seeders/database_seeder.rs", include_str!("../../../templates/project/database/seeders/database_seeder.rs.hbs"))?;
+
+        // ── Resources ──
+        hbs.register_template_string("project/resources/views/welcome.html", include_str!("../../../templates/project/resources/views/welcome.html.hbs"))?;
+        hbs.register_template_string("project/resources/css/app.css", include_str!("../../../templates/project/resources/css/app.css.hbs"))?;
+        hbs.register_template_string("project/resources/js/app.js", include_str!("../../../templates/project/resources/js/app.js.hbs"))?;
+        hbs.register_template_string("project/resources/lang/en.json", include_str!("../../../templates/project/resources/lang/en.json.hbs"))?;
+
+        // ── Public ──
+        hbs.register_template_string("project/public/index.html", include_str!("../../../templates/project/public/index.html.hbs"))?;
+
+        // ── Tests ──
+        hbs.register_template_string("project/tests/unit/mod.rs", include_str!("../../../templates/project/tests/unit/mod.rs.hbs"))?;
+        hbs.register_template_string("project/tests/integration/mod.rs", include_str!("../../../templates/project/tests/integration/mod.rs.hbs"))?;
+        hbs.register_template_string("project/tests/e2e/mod.rs", include_str!("../../../templates/project/tests/e2e/mod.rs.hbs"))?;
+
+        // ── Frontend SPA ──
+        hbs.register_template_string("project/frontend/package.json", include_str!("../../../templates/project/frontend/package.json.hbs"))?;
+        hbs.register_template_string("project/frontend/vite.config.js", include_str!("../../../templates/project/frontend/vite.config.js.hbs"))?;
+        hbs.register_template_string("project/frontend/index.html", include_str!("../../../templates/project/frontend/index.html.hbs"))?;
+        hbs.register_template_string("project/frontend/src/main.js", include_str!("../../../templates/project/frontend/src/main.js.hbs"))?;
+        hbs.register_template_string("project/frontend/src/app.js", include_str!("../../../templates/project/frontend/src/app.js.hbs"))?;
+        hbs.register_template_string("project/frontend/src/router.js", include_str!("../../../templates/project/frontend/src/router.js.hbs"))?;
+        hbs.register_template_string("project/frontend/src/utils/api.js", include_str!("../../../templates/project/frontend/src/utils/api.js.hbs"))?;
+        hbs.register_template_string("project/frontend/src/assets/css/app.css", include_str!("../../../templates/project/frontend/src/assets/css/app.css.hbs"))?;
+
+        // ── Component generation templates ──
         hbs.register_template_string("controller", include_str!("../../../templates/controller.rs.hbs"))?;
         hbs.register_template_string("model", include_str!("../../../templates/model.rs.hbs"))?;
         hbs.register_template_string("migration", include_str!("../../../templates/migration.rs.hbs"))?;
@@ -116,6 +182,8 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_template_string("mail", include_str!("../../../templates/mail.rs.hbs"))?;
         hbs.register_template_string("channel", include_str!("../../../templates/channel.rs.hbs"))?;
         hbs.register_template_string("module", include_str!("../../../templates/module.rs.hbs"))?;
+
+        // ── Infrastructure templates ──
         hbs.register_template_string("docker/Dockerfile", include_str!("../../../templates/docker/Dockerfile.hbs"))?;
         hbs.register_template_string("docker/docker-compose.yml", include_str!("../../../templates/docker/docker-compose.yml.hbs"))?;
         hbs.register_template_string("docker/Dockerfile.dev", include_str!("../../../templates/docker/Dockerfile.dev.hbs"))?;
@@ -149,10 +217,7 @@ impl<'a> TemplateEngine<'a> {
         Ok(self.hbs.render(template, data)?)
     }
 
-    pub fn render_string<T: Serialize>(&self, template_str: &str, data: &T) -> anyhow::Result<String> {
-        Ok(self.hbs.render_template(template_str, data)?)
-    }
-
+    // Core project files (Cargo.toml, .env, main.rs, lib.rs, .gitignore, syntara.toml)
     pub fn project_templates() -> Vec<(&'static str, &'static str)> {
         vec![
             ("project/Cargo.toml", "Cargo.toml"),
@@ -160,10 +225,79 @@ impl<'a> TemplateEngine<'a> {
             ("project/.env", ".env"),
             ("project/.gitignore", ".gitignore"),
             ("project/src/main.rs", "src/main.rs"),
+            ("project/src/lib.rs", "src/lib.rs"),
+        ]
+    }
+
+    // Backend app structure (Laravel's app/, config/, routes/, bootstrap/)
+    pub fn backend_templates() -> Vec<(&'static str, &'static str)> {
+        vec![
+            // Bootstrap
+            ("project/src/bootstrap/mod.rs", "src/bootstrap/mod.rs"),
+            ("project/src/bootstrap/app.rs", "src/bootstrap/app.rs"),
+            // App
+            ("project/src/app/mod.rs", "src/app/mod.rs"),
+            ("project/src/app/http/mod.rs", "src/app/http/mod.rs"),
+            ("project/src/app/http/controllers/mod.rs", "src/app/http/controllers/mod.rs"),
+            ("project/src/app/http/controllers/home_controller.rs", "src/app/http/controllers/home_controller.rs"),
+            ("project/src/app/http/controllers/health_controller.rs", "src/app/http/controllers/health_controller.rs"),
+            ("project/src/app/http/middleware/mod.rs", "src/app/http/middleware/mod.rs"),
+            ("project/src/app/http/middleware/authenticate.rs", "src/app/http/middleware/authenticate.rs"),
+            ("project/src/app/http/middleware/cors_config.rs", "src/app/http/middleware/cors_config.rs"),
+            ("project/src/app/http/requests/mod.rs", "src/app/http/requests/mod.rs"),
+            ("project/src/app/models/mod.rs", "src/app/models/mod.rs"),
+            ("project/src/app/models/user.rs", "src/app/models/user.rs"),
+            ("project/src/app/services/mod.rs", "src/app/services/mod.rs"),
+            ("project/src/app/events/mod.rs", "src/app/events/mod.rs"),
+            ("project/src/app/listeners/mod.rs", "src/app/listeners/mod.rs"),
+            ("project/src/app/jobs/mod.rs", "src/app/jobs/mod.rs"),
+            ("project/src/app/mail/mod.rs", "src/app/mail/mod.rs"),
+            ("project/src/app/guards/mod.rs", "src/app/guards/mod.rs"),
+            ("project/src/app/policies/mod.rs", "src/app/policies/mod.rs"),
+            ("project/src/app/providers/mod.rs", "src/app/providers/mod.rs"),
+            ("project/src/app/providers/app_service_provider.rs", "src/app/providers/app_service_provider.rs"),
+            // Config
+            ("project/src/config/mod.rs", "src/config/mod.rs"),
+            ("project/src/config/app.rs", "src/config/app.rs"),
+            ("project/src/config/database.rs", "src/config/database.rs"),
+            ("project/src/config/auth.rs", "src/config/auth.rs"),
+            ("project/src/config/crypto.rs", "src/config/crypto.rs"),
+            ("project/src/config/mail.rs", "src/config/mail.rs"),
+            ("project/src/config/cors.rs", "src/config/cors.rs"),
+            // Routes
             ("project/src/routes/mod.rs", "src/routes/mod.rs"),
-            ("project/src/controllers/mod.rs", "src/controllers/mod.rs"),
-            ("project/src/models/mod.rs", "src/models/mod.rs"),
-            ("project/src/middleware/mod.rs", "src/middleware/mod.rs"),
+            ("project/src/routes/web.rs", "src/routes/web.rs"),
+            ("project/src/routes/api.rs", "src/routes/api.rs"),
+            // Database
+            ("project/database/seeders/database_seeder.rs", "database/seeders/database_seeder.rs"),
+        ]
+    }
+
+    // Frontend SPA templates
+    pub fn frontend_templates() -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("project/frontend/package.json", "frontend/package.json"),
+            ("project/frontend/vite.config.js", "frontend/vite.config.js"),
+            ("project/frontend/index.html", "frontend/index.html"),
+            ("project/frontend/src/main.js", "frontend/src/main.js"),
+            ("project/frontend/src/app.js", "frontend/src/app.js"),
+            ("project/frontend/src/router.js", "frontend/src/router.js"),
+            ("project/frontend/src/utils/api.js", "frontend/src/utils/api.js"),
+            ("project/frontend/src/assets/css/app.css", "frontend/src/assets/css/app.css"),
+        ]
+    }
+
+    // Resources, public, tests
+    pub fn resource_templates() -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("project/resources/views/welcome.html", "resources/views/welcome.html"),
+            ("project/resources/css/app.css", "resources/css/app.css"),
+            ("project/resources/js/app.js", "resources/js/app.js"),
+            ("project/resources/lang/en.json", "resources/lang/en.json"),
+            ("project/public/index.html", "public/index.html"),
+            ("project/tests/unit/mod.rs", "tests/unit/mod.rs"),
+            ("project/tests/integration/mod.rs", "tests/integration/mod.rs"),
+            ("project/tests/e2e/mod.rs", "tests/e2e/mod.rs"),
         ]
     }
 

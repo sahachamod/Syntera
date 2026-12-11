@@ -1,0 +1,37 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DatabaseConfig {
+    pub driver: String,
+    pub host: String,
+    pub port: u16,
+    pub database: String,
+    pub username: String,
+    pub password: String,
+    pub pool_size: u32,
+}
+
+impl Default for DatabaseConfig {
+    fn default() -> Self {
+        Self {
+            driver: "{{db_type}}".into(),
+            host: "127.0.0.1".into(),
+            {{#if (eq db_type "postgres")}}
+            port: 5432,
+            {{/if}}
+            {{#if (eq db_type "mysql")}}
+            port: 3306,
+            {{/if}}
+            {{#if (eq db_type "sqlite")}}
+            port: 0,
+            {{/if}}
+            {{#if (eq db_type "mongodb")}}
+            port: 27017,
+            {{/if}}
+            database: "{{project_name}}".into(),
+            username: "syntara".into(),
+            password: String::new(),
+            pool_size: 10,
+        }
+    }
+}

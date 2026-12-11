@@ -1,0 +1,11 @@
+use axum::Json;
+use serde_json::{json, Value};
+
+pub async fn index() -> Json<Value> {
+    Json(json!({
+        "name": "{{project_name}}",
+        "version": "0.1.0",
+        "framework": "Syntara",
+        "status": "running"
+    }))
+}

@@ -1,0 +1,33 @@
+import { api } from './utils/api.js';
+
+export function initApp() {
+    const app = document.getElementById('app');
+    if (!app) return;
+
+    app.innerHTML = `
+        <div class="app-container">
+            <nav class="navbar">
+                <div class="nav-brand">{{project_name}}</div>
+                <div class="nav-links">
+                    <a href="/" class="active">Home</a>
+                    <a href="/about">About</a>
+                </div>
+            </nav>
+            <main id="content">
+                <h1>Welcome to {{project_name}}</h1>
+                <p>Your Syntara-powered SPA is ready.</p>
+            </main>
+        </div>
+    `;
+
+    checkHealth();
+}
+
+async function checkHealth() {
+    try {
+        const data = await api.get('/health');
+        console.log('[Health]', data.status);
+    } catch (e) {
+        console.warn('[Health] Backend unavailable');
+    }
+}

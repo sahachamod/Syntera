@@ -1,0 +1,20 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuthConfig {
+    pub jwt_secret: String,
+    pub jwt_expiry_hours: u64,
+    pub refresh_expiry_days: u64,
+    pub password_hasher: String,
+}
+
+impl Default for AuthConfig {
+    fn default() -> Self {
+        Self {
+            jwt_secret: String::new(),
+            jwt_expiry_hours: 24,
+            refresh_expiry_days: 7,
+            password_hasher: "{{crypto_mode}}".into(),
+        }
+    }
+}

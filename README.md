@@ -366,46 +366,107 @@ syntara serve
 
 ---
 
-## Project Structure
+## Project Structure (Laravel-Inspired)
 
 ```
 my-app/
-├── Cargo.toml                    # Dependencies & workspace config
-├── syntara.toml                  # Framework configuration
-├── .env                          # Environment variables
-├── src/
-│   ├── main.rs                   # Application entry point
-│   ├── routes/
-│   │   └── mod.rs                # Route definitions
-│   ├── controllers/
-│   │   └── mod.rs                # Request handlers
-│   ├── models/
-│   │   └── mod.rs                # Database models
-│   ├── middleware/
-│   │   └── mod.rs                # Custom middleware
-│   ├── services/                 # Business logic
-│   ├── dto/                      # Data transfer objects
-│   ├── events/                   # Event system
-│   ├── jobs/                     # Background jobs
-│   └── mail/                     # Email templates
-├── migrations/                   # Database migrations
-├── seeds/                        # Database seeders
-├── tests/                        # Test files
-├── docker/                       # Docker configuration
-│   ├── Dockerfile                # Production multi-stage build
-│   ├── Dockerfile.dev            # Dev with hot-reload
-│   ├── docker-compose.yml        # Production compose
-│   ├── docker-compose.dev.yml    # Development compose
-│   └── nginx.conf                # Reverse proxy config
-├── infra/
-│   ├── terraform/                # AWS infrastructure
-│   │   ├── main.tf
-│   │   ├── variables.tf
-│   │   └── modules/
-│   └── ansible/                  # Server provisioning
-│       ├── playbook.yml
-│       └── roles/
-└── Makefile                      # Common tasks
+├── Cargo.toml                        # Dependencies & build config
+├── syntara.toml                      # Framework configuration
+├── .env                              # Environment variables
+│
+├── src/                              # ── Rust Source (compiled) ──
+│   ├── main.rs                       # Entry point
+│   ├── lib.rs                        # Library root
+│   │
+│   ├── app/                          # ← Laravel's app/
+│   │   ├── http/
+│   │   │   ├── controllers/          # Request handlers
+│   │   │   │   ├── home_controller.rs
+│   │   │   │   └── health_controller.rs
+│   │   │   ├── middleware/           # HTTP middleware
+│   │   │   │   ├── authenticate.rs
+│   │   │   │   └── cors_config.rs
+│   │   │   └── requests/            # Form validation DTOs
+│   │   ├── models/                   # Eloquent-style models
+│   │   │   └── user.rs
+│   │   ├── services/                 # Business logic layer
+│   │   ├── events/                   # Domain events
+│   │   ├── listeners/                # Event listeners
+│   │   ├── jobs/                     # Background/queued jobs
+│   │   ├── mail/                     # Mailable classes
+│   │   ├── guards/                   # Auth guards
+│   │   ├── policies/                 # Authorization policies
+│   │   └── providers/                # Service providers
+│   │       └── app_service_provider.rs
+│   │
+│   ├── config/                       # ← Laravel's config/
+│   │   ├── app.rs
+│   │   ├── database.rs
+│   │   ├── auth.rs
+│   │   ├── crypto.rs
+│   │   ├── mail.rs
+│   │   └── cors.rs
+│   │
+│   ├── routes/                       # ← Laravel's routes/
+│   │   ├── web.rs                    # Web routes (session, CSRF)
+│   │   └── api.rs                    # API routes (stateless, JWT)
+│   │
+│   └── bootstrap/                    # ← Laravel's bootstrap/
+│       └── app.rs                    # Application bootstrapping
+│
+├── database/                         # ← Laravel's database/
+│   ├── migrations/                   # Schema migrations
+│   ├── seeders/                      # Test data seeders
+│   │   └── database_seeder.rs
+│   └── factories/                    # Model factories
+│
+├── resources/                        # ← Laravel's resources/
+│   ├── views/                        # Server-rendered templates
+│   │   └── welcome.html
+│   ├── css/                          # Stylesheets
+│   │   └── app.css
+│   ├── js/                           # Scripts
+│   │   └── app.js
+│   └── lang/                         # Translations
+│       └── en.json
+│
+├── public/                           # ← Laravel's public/
+│   ├── index.html                    # Static entry point
+│   ├── css/
+│   ├── js/
+│   └── images/
+│
+├── storage/                          # ← Laravel's storage/
+│   ├── app/uploads/                  # User uploads
+│   ├── logs/                         # Application logs
+│   ├── cache/                        # Cache files
+│   └── framework/
+│       ├── sessions/
+│       └── views/
+│
+├── tests/                            # ← Laravel's tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+│
+├── frontend/                         # ── SPA Frontend (Vite) ──
+│   ├── src/
+│   │   ├── components/               # Reusable UI components
+│   │   ├── pages/                    # Page views
+│   │   ├── layouts/                  # Layout templates
+│   │   ├── stores/                   # State management
+│   │   ├── hooks/                    # Custom hooks
+│   │   ├── utils/                    # Utilities & API client
+│   │   └── types/                    # TypeScript types
+│   ├── public/
+│   ├── package.json
+│   └── vite.config.js
+│
+├── docker/                           # Docker configuration
+├── infra/                            # Terraform + Ansible
+│   ├── terraform/
+│   └── ansible/
+└── Makefile
 ```
 
 ---
@@ -554,7 +615,7 @@ syntara build                     # Optimized release binary
 |--------|-------|
 | Rust Source Files | 61 |
 | Lines of Code | 11,461 |
-| Handlebars Templates | 48 |
+| Handlebars Templates | 105 |
 | CLI Commands | 21 |
 | Workspace Crates | 5 |
 | Supported Databases | 5 |

@@ -1,0 +1,16 @@
+// {{project_name}} - Frontend Application
+// Powered by Syntara Framework
+
+console.log('[Syntara] Application loaded');
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Health check ping
+    fetch('/health')
+        .then(res => res.json())
+        .then(data => {
+            console.log('[Syntara] Health check:', data.status);
+        })
+        .catch(() => {
+            console.warn('[Syntara] Health check failed');
+        });
+});

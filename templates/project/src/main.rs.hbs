@@ -1,27 +1,8 @@
-use syntara_core::prelude::*;
-
-mod controllers;
-mod models;
-mod middleware;
-mod routes;
-mod config;
+use {{project_name}}::bootstrap;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    syntara_core::logging::init();
-
-    let config = syntara_core::config::Config::load()?;
-
-    let app = Syntara::new()
-        .config(config)
-        .routes(routes::register)
-        .middleware(middleware::register)
-        .build()
-        .await?;
-
-    tracing::info!("{{project_name}} started on http://{}:{}", app.host(), app.port());
-
+    let app = bootstrap::app::create_app().await?;
     app.serve().await?;
-
     Ok(())
 }

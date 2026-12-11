@@ -1,0 +1,26 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MailConfig {
+    pub driver: String,
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub password: String,
+    pub from_address: String,
+    pub from_name: String,
+}
+
+impl Default for MailConfig {
+    fn default() -> Self {
+        Self {
+            driver: "smtp".into(),
+            host: "localhost".into(),
+            port: 587,
+            username: String::new(),
+            password: String::new(),
+            from_address: "noreply@localhost".into(),
+            from_name: "{{project_name}}".into(),
+        }
+    }
+}

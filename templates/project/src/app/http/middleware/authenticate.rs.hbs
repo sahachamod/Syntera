@@ -1,0 +1,19 @@
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use axum::middleware::Next;
+use axum::response::Response;
+
+pub async fn handle(request: Request<Body>, next: Next) -> Result<Response, StatusCode> {
+    // TODO: Implement authentication logic
+    // let token = request.headers()
+    //     .get("Authorization")
+    //     .and_then(|v| v.to_str().ok())
+    //     .and_then(|v| v.strip_prefix("Bearer "));
+    //
+    // match token {
+    //     Some(token) => { /* validate token */ }
+    //     None => return Err(StatusCode::UNAUTHORIZED),
+    // }
+
+    Ok(next.run(request).await)
+}
