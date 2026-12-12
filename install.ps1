@@ -20,6 +20,52 @@ function WOk($msg)   { Write-Host "    +  $msg" -ForegroundColor Green }
 function WWarn($msg)  { Write-Host "    !  $msg" -ForegroundColor Yellow }
 function WErr($msg)   { Write-Host "    X  $msg" -ForegroundColor Red }
 
+function Find-VsWhere {
+    foreach ($base in @("${env:ProgramFiles(x86)}", "${env:ProgramFiles}")) {
+        $p = "$base\Microsoft Visual Studio\Installer\vswhere.exe"
+        if (Test-Path $p) { return $p }
+    }
+    return $null
+}
+
+function Find-VcVarsAll {
+    $vswhere = Find-VsWhere
+    if (-not $vswhere) { return $null }
+    try {
+        $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
+    } catch { return $null }
+    if (-not $vsPath) { return $null }
+    $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat"
+    if (Test-Path $vcvars) { return $vcvars }
+    return $null
+}
+
+# Loads PATH/INCLUDE/LIB/LIBPATH from vcvarsall.bat into the current session,
+# since installing VS Build Tools alone does not put link.exe on PATH.
+function Import-VsDevEnv {
+    $vcvars = Find-VcVarsAll
+    if (-not $vcvars) { return $false }
+
+    $marker = "___VSDEVENV_BEGIN___"
+    $tempFile = [System.IO.Path]::GetTempFileName()
+    try {
+        cmd /c "`"$vcvars`" x64 >nul 2>&1 && echo $marker && set" > $tempFile 2>$null
+        $lines = Get-Content $tempFile
+    } finally {
+        Remove-Item $tempFile -Force -ErrorAction SilentlyContinue
+    }
+
+    $idx = [array]::IndexOf($lines, $marker)
+    if ($idx -lt 0) { return $false }
+
+    foreach ($line in $lines[($idx + 1)..($lines.Length - 1)]) {
+        if ($line -match '^(PATH|INCLUDE|LIB|LIBPATH)=(.*)$') {
+            Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2]
+        }
+    }
+    try { $null = Get-Command link.exe -ErrorAction Stop; return $true } catch { return $false }
+}
+
 Write-Host ""
 Write-Host "  =======================================================" -ForegroundColor Magenta
 Write-Host "     SYNTARA FRAMEWORK INSTALLER                           " -ForegroundColor Magenta
@@ -66,6 +112,12 @@ if (-not $hasVS) {
     try { $null = Get-Command cl.exe -ErrorAction Stop; $hasVS = $true } catch {}
 }
 
+if (-not $isAdmin -and -not $hasVS) {
+    WWarn "Auto-installing VS Build Tools requires Administrator privileges."
+    WWarn "Re-run this installer from an elevated PowerShell, or install manually:"
+    WWarn "https://visualstudio.microsoft.com/visual-cpp-build-tools/ (Desktop development with C++)"
+}
+
 if (-not $hasVS) {
     WStep "Installing Visual Studio Build Tools..."
     WStep "This may take 5-10 minutes. Please wait..."
@@ -75,7 +127,15 @@ if (-not $hasVS) {
         Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
         Start-Process -FilePath $installerPath -ArgumentList "--quiet","--wait","--norestart","--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended" -Wait -PassThru | Out-Null
         Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
-        WOk "Visual Studio Build Tools installed"
+
+        # Re-detect: the --quiet installer can silently no-op without elevation.
+        $hasVS = $null -ne (Find-VcVarsAll)
+        if ($hasVS) { WOk "Visual Studio Build Tools installed" }
+        else {
+            WErr "Visual Studio Build Tools install did not complete."
+            WWarn "Install manually: https://visualstudio.microsoft.com/visual-cpp-build-tools/"
+            WWarn "Select Desktop development with C++ workload, then re-run this installer"
+        }
     } catch {
         WWarn "Could not auto-install VS Build Tools."
         WWarn "Install manually: https://visualstudio.microsoft.com/visual-cpp-build-tools/"
@@ -83,6 +143,17 @@ if (-not $hasVS) {
     }
 } else {
     WOk "C++ build tools already installed"
+}
+
+$hasLinker = $false
+if ($hasVS) {
+    if (Import-VsDevEnv) {
+        $hasLinker = $true
+        WOk "MSVC linker (link.exe) environment loaded"
+    } else {
+        WWarn "Found Visual Studio but could not load the MSVC linker environment."
+        WWarn "If the build below fails with 'link.exe not found', open a 'Developer PowerShell for VS' and re-run this installer there."
+    }
 }
 
 # ═══════════════════════════════════════════════════════════════
@@ -156,7 +227,14 @@ if ($hasSyntara) {
         }
     } catch {}
 
-    if (-not $installed) {
+    if (-not $installed -and -not $hasLinker) {
+        WErr "Skipping build from source: no MSVC linker (link.exe) available."
+        WWarn "Fix one of these, then re-run this installer:"
+        WWarn "  1. Install Visual Studio Build Tools (Desktop development with C++), from an elevated PowerShell"
+        WWarn "  2. Or open 'Developer PowerShell for VS' (Start menu) and run this installer from there"
+        WWarn "  3. Or manually run: cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli --force"
+    }
+    elseif (-not $installed) {
         WStep "Building Syntara CLI from source (1-3 minutes)..."
         WStep "You will see compilation output below:"
         Write-Host ""
