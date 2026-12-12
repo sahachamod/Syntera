@@ -49,9 +49,13 @@ show_banner() {
 detect_platform() {
     OS="$(uname -s 2>/dev/null || echo "Unknown")"
     case "$OS" in
-        Linux|Darwin)
+        Linux)
             PLATFORM="linux"
-            info "Detected: ${OS} ($(uname -m))"
+            info "Detected: Linux ($(uname -m))"
+            ;;
+        Darwin)
+            PLATFORM="macos"
+            info "Detected: macOS ($(uname -m))"
             ;;
         MINGW*|MSYS*|CYGWIN*)
             PLATFORM="windows"
@@ -253,6 +257,165 @@ export SYNTARA_ENV="development"
 
     printf "\n"
     printf "  ${GREEN}${BOLD}  ✓  Linux setup complete!${NC}\n"
+    printf "\n"
+    printf "  ${BOLD}Get started:${NC}\n"
+    printf "    ${CYAN}source ${PROFILE}${NC}\n"
+    printf "    ${CYAN}syntara new my-app${NC}\n"
+    printf "    ${CYAN}cd my-app && syntara serve${NC}\n"
+    printf "\n"
+}
+
+# ═══════════════════════════════════════════════════════════════
+#  MACOS INSTALLATION
+# ═══════════════════════════════════════════════════════════════
+
+install_macos() {
+    printf "\n  ${CYAN}${BOLD}━━━ macOS Setup ━━━${NC}\n\n"
+
+    # ── Step 1: Xcode Command Line Tools ──
+    info "Checking Xcode Command Line Tools..."
+
+    if xcode-select -p >/dev/null 2>&1; then
+        ok "Xcode Command Line Tools already installed"
+    else
+        info "Installing Xcode Command Line Tools..."
+        xcode-select --install 2>/dev/null || true
+        warn "If a dialog appeared, click Install and wait for it to finish."
+        warn "Then re-run this installer."
+        printf "\n"
+        exit 0
+    fi
+
+    # ── Step 2: Homebrew ──
+    info "Checking Homebrew..."
+
+    if command -v brew >/dev/null 2>&1; then
+        ok "Homebrew already installed"
+    else
+        info "Installing Homebrew..."
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        # Add Homebrew to PATH for Apple Silicon
+        if [ -f "/opt/homebrew/bin/brew" ]; then
+            eval "$(/opt/homebrew/bin/brew shellenv)"
+        fi
+        ok "Homebrew installed"
+    fi
+
+    # ── Step 3: System dependencies ──
+    info "Installing dependencies via Homebrew..."
+
+    if ! command -v pkg-config >/dev/null 2>&1; then
+        brew install pkg-config openssl@3 2>/dev/null
+        ok "pkg-config and openssl installed"
+    else
+        ok "System dependencies already present"
+    fi
+
+    # ── Step 4: Rust ──
+    info "Checking Rust toolchain..."
+
+    if command -v rustc >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
+        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
+        ok "Rust ${RUST_VERSION} already installed"
+    else
+        info "Installing Rust via rustup..."
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet 2>/dev/null
+        if [ -f "$HOME/.cargo/env" ]; then
+            . "$HOME/.cargo/env"
+        fi
+        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
+        ok "Rust ${RUST_VERSION} installed"
+    fi
+
+    # ── Step 5: Install Syntara CLI ──
+    info "Installing Syntara CLI..."
+
+    if command -v syntara >/dev/null 2>&1; then
+        ok "Syntara CLI already installed"
+    else
+        INSTALLED_BINARY=false
+        ARCH="$(uname -m)"
+        case "$ARCH" in
+            x86_64)  TARGET="x86_64-apple-darwin" ;;
+            arm64)   TARGET="aarch64-apple-darwin" ;;
+            *)       TARGET="" ;;
+        esac
+
+        if [ -n "$TARGET" ]; then
+            VERSION=$(curl -sSf "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/' || true)
+            if [ -n "$VERSION" ]; then
+                URL="https://github.com/${REPO}/releases/download/${VERSION}/${BINARY}-${TARGET}.tar.gz"
+                TMPDIR=$(mktemp -d)
+                if curl -sSfL "$URL" -o "${TMPDIR}/syntara.tar.gz" 2>/dev/null; then
+                    tar xzf "${TMPDIR}/syntara.tar.gz" -C "$TMPDIR"
+                    mv "${TMPDIR}/${BINARY}" "/usr/local/bin/${BINARY}" 2>/dev/null || \
+                        sudo mv "${TMPDIR}/${BINARY}" "/usr/local/bin/${BINARY}"
+                    chmod +x "/usr/local/bin/${BINARY}" 2>/dev/null || \
+                        sudo chmod +x "/usr/local/bin/${BINARY}"
+                    rm -rf "$TMPDIR"
+                    INSTALLED_BINARY=true
+                    ok "Syntara CLI ${VERSION} installed (pre-built binary)"
+                fi
+            fi
+        fi
+
+        if [ "$INSTALLED_BINARY" = false ]; then
+            info "Building from source (this takes 1-2 minutes)..."
+            cargo install --git "https://github.com/${REPO}.git" syntara-cli --force 2>/dev/null
+            ok "Syntara CLI installed from source"
+        fi
+    fi
+
+    # ── Step 6: Environment variables ──
+    info "Setting up environment variables..."
+
+    SHELL_NAME=$(basename "$SHELL" 2>/dev/null || echo "zsh")
+    case "$SHELL_NAME" in
+        zsh)  PROFILE="$HOME/.zshrc" ;;
+        fish) PROFILE="$HOME/.config/fish/config.fish" ;;
+        *)    PROFILE="$HOME/.bash_profile" ;;
+    esac
+
+    SYNTARA_ENV_BLOCK='
+# ── Syntara Framework ──
+export PATH="$HOME/.cargo/bin:$PATH"
+export SYNTARA_HOME="$HOME/.syntara"
+export SYNTARA_ENV="development"
+'
+
+    if [ -f "$PROFILE" ] && grep -q "SYNTARA_HOME" "$PROFILE" 2>/dev/null; then
+        ok "Environment variables already configured in ${PROFILE}"
+    else
+        printf "%s\n" "$SYNTARA_ENV_BLOCK" >> "$PROFILE"
+        ok "Environment variables added to ${PROFILE}"
+    fi
+
+    export PATH="$HOME/.cargo/bin:$PATH"
+    export SYNTARA_HOME="$HOME/.syntara"
+    export SYNTARA_ENV="development"
+    mkdir -p "$HOME/.syntara"
+
+    # ── Step 7: Verify ──
+    info "Verifying installation..."
+
+    if command -v syntara >/dev/null 2>&1; then
+        ok "syntara CLI is ready"
+    elif [ -f "$HOME/.cargo/bin/syntara" ]; then
+        ok "syntara installed at ~/.cargo/bin/syntara"
+        warn "Run 'source ${PROFILE}' to load PATH, then try 'syntara --version'"
+    else
+        warn "syntara not found in PATH — try opening a new terminal"
+    fi
+
+    if command -v rustc >/dev/null 2>&1; then
+        ok "rustc $(rustc --version | cut -d' ' -f2)"
+    fi
+    if command -v cargo >/dev/null 2>&1; then
+        ok "cargo $(cargo --version | cut -d' ' -f2)"
+    fi
+
+    printf "\n"
+    printf "  ${GREEN}${BOLD}  ✓  macOS setup complete!${NC}\n"
     printf "\n"
     printf "  ${BOLD}Get started:${NC}\n"
     printf "    ${CYAN}source ${PROFILE}${NC}\n"
@@ -477,11 +640,11 @@ main() {
     show_banner
     detect_platform
 
-    if [ "$PLATFORM" = "linux" ]; then
-        install_linux
-    else
-        install_windows
-    fi
+    case "$PLATFORM" in
+        linux)   install_linux   ;;
+        macos)   install_macos   ;;
+        windows) install_windows ;;
+    esac
 }
 
 main
