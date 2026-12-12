@@ -8,56 +8,79 @@
         *{margin:0;padding:0;box-sizing:border-box}
         body{
             font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-            background:#f8fafc;color:#1e293b;min-height:100vh;
+            background:#fff;color:#1a1a2e;min-height:100vh;
+            display:flex;flex-direction:column;align-items:center;justify-content:center;
+            padding:2rem;
+        }
+        .logo{margin-bottom:2rem}
+        h1{font-size:1.75rem;font-weight:700;letter-spacing:-.025em;margin-bottom:.375rem}
+        .tagline{font-size:.9375rem;color:#6b7280;margin-bottom:3rem}
+        .cards{
+            display:grid;grid-template-columns:1fr 1fr;gap:1px;
+            background:#e5e7eb;border-radius:12px;overflow:hidden;
+            max-width:600px;width:100%;
+            box-shadow:0 1px 3px rgba(0,0,0,.05),0 1px 2px rgba(0,0,0,.03);
+        }
+        .card{
+            background:#fff;padding:1.75rem;
+            transition:background .15s;cursor:default;
+        }
+        .card:hover{background:#f9fafb}
+        .card-icon{
+            width:34px;height:34px;border-radius:8px;
             display:flex;align-items:center;justify-content:center;
+            margin-bottom:1rem;
         }
-        .container{text-align:center;padding:2rem}
-        .logo{margin-bottom:2.5rem}
-        .logo svg{width:50px;height:50px}
-        h1{font-size:2rem;font-weight:700;letter-spacing:-.02em;margin-bottom:.25rem}
-        .version{font-size:.8125rem;color:#94a3b8;font-weight:500;margin-bottom:2.5rem}
-        .links{display:flex;justify-content:center;gap:2rem}
-        .links a{
-            font-size:.875rem;font-weight:500;color:#64748b;text-decoration:none;
-            display:flex;align-items:center;gap:.375rem;transition:color .15s;
-        }
-        .links a:hover{color:#4f46e5}
-        .links a svg{width:14px;height:14px;opacity:.5}
-        .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:.25rem}
-        .dot.ok{background:#22c55e}
-        .dot.err{background:#ef4444}
+        .ci-indigo{background:#eef2ff;color:#4f46e5}
+        .ci-emerald{background:#ecfdf5;color:#059669}
+        .ci-amber{background:#fffbeb;color:#d97706}
+        .ci-violet{background:#f5f3ff;color:#7c3aed}
+        .card-icon svg{width:18px;height:18px}
+        .card h2{font-size:.875rem;font-weight:600;margin-bottom:.375rem;color:#1a1a2e}
+        .card p{font-size:.8125rem;color:#6b7280;line-height:1.55}
+        .footer{margin-top:3rem;font-size:.75rem;color:#9ca3af}
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="logo">
-            <svg viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect width="50" height="50" rx="12" fill="#4F46E5"/>
-                <path d="M14 32L25 15L36 32" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M18 39L25 29L32 39" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>
-            </svg>
+    <div class="logo">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+            <rect width="48" height="48" rx="12" fill="#4F46E5"/>
+            <path d="M14 31L24 15L34 31" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M18 38L24 29L30 38" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>
+        </svg>
+    </div>
+    <h1>Syntara</h1>
+    <p class="tagline">Security-first web framework for Rust</p>
+    <div class="cards">
+        <div class="card">
+            <div class="card-icon ci-indigo">
+                <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd"/></svg>
+            </div>
+            <h2>Documentation</h2>
+            <p>Comprehensive guides covering every feature from routing and ORM to deployment.</p>
         </div>
-        <h1>Syntara</h1>
-        <p class="version">v0.1.0</p>
-        <div class="links">
-            <a href="https://github.com/sahachamod/Syntera" target="_blank">
-                <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-                GitHub
-            </a>
-            <a href="/health">
-                <span class="dot" id="dot"></span>
-                <span id="status-text">Checking</span>
-            </a>
+        <div class="card">
+            <div class="card-icon ci-emerald">
+                <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+            </div>
+            <h2>Post-Quantum Security</h2>
+            <p>ML-KEM and ML-DSA cryptography, Argon2 hashing, JWT, and CSRF protection built in.</p>
+        </div>
+        <div class="card">
+            <div class="card-icon ci-amber">
+                <svg viewBox="0 0 20 20" fill="currentColor"><path d="M11 17a1 1 0 001.447.894l4-2A1 1 0 0017 15V9.236a1 1 0 00-1.447-.894l-4 2a1 1 0 00-.553.894V17zM15.211 6.276a1 1 0 000-1.788l-4.764-2.382a1 1 0 00-.894 0L4.789 4.488a1 1 0 000 1.788l4.764 2.382a1 1 0 00.894 0l4.764-2.382zM4.447 8.342A1 1 0 003 9.236V15a1 1 0 00.553.894l4 2A1 1 0 009 17v-5.764a1 1 0 00-.553-.894l-4-2z"/></svg>
+            </div>
+            <h2>Multi-Database ORM</h2>
+            <p>PostgreSQL, MySQL, SQLite, MongoDB, Redis, and more — switch with one config change.</p>
+        </div>
+        <div class="card">
+            <div class="card-icon ci-violet">
+                <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+            </div>
+            <h2>CLI Tooling</h2>
+            <p>Generate controllers, models, auth pages, UI components, and infrastructure in seconds.</p>
         </div>
     </div>
-    <script>
-        fetch('/health').then(r=>r.json()).then(()=>{
-            document.getElementById('dot').classList.add('ok');
-            document.getElementById('status-text').textContent='Healthy';
-        }).catch(()=>{
-            document.getElementById('dot').classList.add('err');
-            document.getElementById('status-text').textContent='Offline';
-        });
-    </script>
+    <p class="footer">Syntara v0.1.0</p>
 </body>
 </html>
