@@ -1,7 +1,6 @@
 {{#if (eq css_framework "tailwind")}}
 @import "tailwindcss";
 
-/* ── Custom Theme ── */
 @theme {
     --color-primary: #6C63FF;
     --color-bg: #0F0F1A;
@@ -12,11 +11,7 @@
 }
 {{else if (eq css_framework "bootstrap")}}
 @import "bootstrap/scss/bootstrap";
-
-/* ── Custom Overrides ── */
-:root {
-    --bs-primary: #6C63FF;
-}
+:root { --bs-primary: #6C63FF; }
 {{else if (eq css_framework "bulma")}}
 @import "bulma/css/bulma.css";
 {{else if (eq css_framework "foundation")}}
@@ -40,40 +35,46 @@
 @import "tachyons/css/tachyons.css";
 {{else if (eq css_framework "unocss")}}
 @import "uno.css";
-{{else}}
-/* ── {{project_name}} Styles ── */
-:root {
-    --primary: #6C63FF;
-    --bg: #0F0F1A;
-    --bg-card: #1A1A2E;
-    --text: #E4E4E7;
-    --text-muted: #A1A1AA;
-    --border: #27273A;
-}
+{{/if}}
 
+/* ── Base Reset ── */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: var(--bg);
-    color: var(--text);
+    background: #0F0F1A;
+    color: #E4E4E7;
 }
 
-.app-container { max-width: 1200px; margin: 0 auto; padding: 0 1rem; }
-
-.navbar {
+/* ── Starter Page ── */
+.starter {
+    min-height: 100vh;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: space-between;
-    padding: 1rem 0;
-    border-bottom: 1px solid var(--border);
+    justify-content: center;
 }
 
-.nav-brand { font-weight: 700; font-size: 1.3rem; color: var(--primary); }
-.nav-links a { color: var(--text-muted); text-decoration: none; margin-left: 1.5rem; }
-.nav-links a.active, .nav-links a:hover { color: var(--primary); }
+.starter-logo { margin-bottom: 1.5rem; }
+.starter-title { font-size: 2rem; font-weight: 700; margin: 0; }
+.starter-desc { color: #A1A1AA; margin: 0.5rem 0 1.5rem; }
 
-main { padding: 3rem 0; }
-main h1 { font-size: 2rem; margin-bottom: 1rem; }
-main p { color: var(--text-muted); }
-{{/if}}
+.starter-status { margin-bottom: 2rem; }
+.status-ok { color: #22C55E; font-size: 0.875rem; }
+.status-err { color: #EF4444; font-size: 0.875rem; }
+
+.starter-hint {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+    max-width: 600px;
+}
+.starter-hint code {
+    background: #1A1A2E;
+    border: 1px solid #27273A;
+    border-radius: 6px;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.8rem;
+    color: #A1A1AA;
+}

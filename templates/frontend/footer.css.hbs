@@ -1,0 +1,28 @@
+{{#unless (eq css_framework "tailwind")}}
+{{#unless (eq css_framework "bootstrap")}}
+.syn-footer {
+    background: #1A1A2E;
+    border-top: 1px solid #27273A;
+    padding: 2rem 1.5rem;
+    margin-top: auto;
+}
+.syn-footer-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.syn-footer-copy { font-size: 0.85rem; color: #71717A; }
+.syn-footer-links { display: flex; gap: 1.5rem; }
+.syn-footer-links a {
+    color: #71717A;
+    text-decoration: none;
+    font-size: 0.85rem;
+    transition: color 0.2s;
+}
+.syn-footer-links a:hover { color: #A1A1AA; }
+{{/unless}}
+{{/unless}}

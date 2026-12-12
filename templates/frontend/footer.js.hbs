@@ -1,0 +1,48 @@
+export function createFooter(container) {
+    const footer = document.createElement('footer');
+{{#if (eq css_framework "tailwind")}}
+    footer.className = 'bg-[var(--color-bg-card)] border-t border-[var(--color-border)] py-8 mt-auto';
+    footer.innerHTML = `
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-2">
+                    <svg width="24" height="24" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#6C63FF"/><path d="M14 28L24 16L34 28" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 34L24 26L30 34" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="text-sm text-zinc-500">&copy; ${new Date().getFullYear()} {{PascalName}}. Built with Syntara.</span>
+                </div>
+                <div class="flex gap-6">
+                    <a href="/privacy" class="text-sm text-zinc-500 hover:text-zinc-300 transition">Privacy</a>
+                    <a href="/terms" class="text-sm text-zinc-500 hover:text-zinc-300 transition">Terms</a>
+                    <a href="/contact" class="text-sm text-zinc-500 hover:text-zinc-300 transition">Contact</a>
+                </div>
+            </div>
+        </div>
+    `;
+{{else if (eq css_framework "bootstrap")}}
+    footer.className = 'bg-dark border-top border-secondary py-4 mt-auto';
+    footer.innerHTML = `
+        <div class="container d-flex flex-column flex-md-row align-items-center justify-content-between gap-3">
+            <small class="text-secondary">&copy; ${new Date().getFullYear()} {{PascalName}}. Built with Syntara.</small>
+            <div class="d-flex gap-4">
+                <a href="/privacy" class="text-secondary small text-decoration-none">Privacy</a>
+                <a href="/terms" class="text-secondary small text-decoration-none">Terms</a>
+                <a href="/contact" class="text-secondary small text-decoration-none">Contact</a>
+            </div>
+        </div>
+    `;
+{{else}}
+    footer.className = 'syn-footer';
+    footer.innerHTML = `
+        <div class="syn-footer-inner">
+            <span class="syn-footer-copy">&copy; ${new Date().getFullYear()} {{PascalName}}. Built with Syntara.</span>
+            <div class="syn-footer-links">
+                <a href="/privacy">Privacy</a>
+                <a href="/terms">Terms</a>
+                <a href="/contact">Contact</a>
+            </div>
+        </div>
+    `;
+{{/if}}
+
+    container.append(footer);
+    return footer;
+}

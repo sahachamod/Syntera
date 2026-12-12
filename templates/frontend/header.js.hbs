@@ -1,0 +1,50 @@
+export function createHeader(container) {
+    const header = document.createElement('header');
+{{#if (eq css_framework "tailwind")}}
+    header.className = 'bg-[var(--color-bg-card)] border-b border-[var(--color-border)] px-6 py-4';
+    header.innerHTML = `
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div>
+                <h1 class="text-xl font-bold text-white">{{PascalName}}</h1>
+                <p class="text-sm text-zinc-500">Welcome back</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <button class="text-zinc-400 hover:text-white transition">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                </button>
+                <div class="w-8 h-8 rounded-full bg-[#6C63FF] flex items-center justify-center text-white text-sm font-bold">U</div>
+            </div>
+        </div>
+    `;
+{{else if (eq css_framework "bootstrap")}}
+    header.className = 'bg-dark border-bottom border-secondary px-4 py-3';
+    header.innerHTML = `
+        <div class="container-fluid d-flex align-items-center justify-content-between">
+            <div>
+                <h1 class="h5 text-white mb-0">{{PascalName}}</h1>
+                <small class="text-secondary">Welcome back</small>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-link text-secondary p-0"><i class="bi bi-bell"></i></button>
+                <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center text-white" style="width:32px;height:32px;font-size:14px">U</div>
+            </div>
+        </div>
+    `;
+{{else}}
+    header.className = 'syn-header';
+    header.innerHTML = `
+        <div class="syn-header-inner">
+            <div>
+                <h1 class="syn-header-title">{{PascalName}}</h1>
+                <p class="syn-header-subtitle">Welcome back</p>
+            </div>
+            <div class="syn-header-actions">
+                <div class="syn-header-avatar">U</div>
+            </div>
+        </div>
+    `;
+{{/if}}
+
+    container.prepend(header);
+    return header;
+}

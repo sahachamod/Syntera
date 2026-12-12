@@ -1,0 +1,75 @@
+export function createNavbar(container) {
+    const nav = document.createElement('nav');
+{{#if (eq css_framework "tailwind")}}
+    nav.className = 'bg-[var(--color-bg-card)] border-b border-[var(--color-border)]';
+    nav.innerHTML = `
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-2">
+                    <svg width="32" height="32" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#6C63FF"/><path d="M14 28L24 16L34 28" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 34L24 26L30 34" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="text-lg font-bold text-white">{{PascalName}}</span>
+                </div>
+                <div class="hidden md:flex items-center gap-6">
+                    <a href="/" class="text-sm text-zinc-400 hover:text-white transition">Home</a>
+                    <a href="/about" class="text-sm text-zinc-400 hover:text-white transition">About</a>
+                    <a href="/contact" class="text-sm text-zinc-400 hover:text-white transition">Contact</a>
+                </div>
+                <button class="md:hidden text-zinc-400" id="nav-toggle">
+                    <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="hidden md:hidden px-4 pb-4" id="nav-mobile">
+            <a href="/" class="block py-2 text-sm text-zinc-400 hover:text-white">Home</a>
+            <a href="/about" class="block py-2 text-sm text-zinc-400 hover:text-white">About</a>
+            <a href="/contact" class="block py-2 text-sm text-zinc-400 hover:text-white">Contact</a>
+        </div>
+    `;
+{{else if (eq css_framework "bootstrap")}}
+    nav.className = 'navbar navbar-expand-md navbar-dark bg-dark';
+    nav.innerHTML = `
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+                <svg width="32" height="32" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#6C63FF"/><path d="M14 28L24 16L34 28" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 34L24 26L30 34" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                {{PascalName}}
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navMenu">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/about">About</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/contact">Contact</a></li>
+                </ul>
+            </div>
+        </div>
+    `;
+{{else}}
+    nav.className = 'syn-navbar';
+    nav.innerHTML = `
+        <div class="syn-navbar-inner">
+            <div class="syn-navbar-brand">
+                <svg width="32" height="32" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#6C63FF"/><path d="M14 28L24 16L34 28" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 34L24 26L30 34" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span>{{PascalName}}</span>
+            </div>
+            <div class="syn-navbar-links">
+                <a href="/">Home</a>
+                <a href="/about">About</a>
+                <a href="/contact">Contact</a>
+            </div>
+            <button class="syn-navbar-toggle" id="nav-toggle">&#9776;</button>
+        </div>
+    `;
+{{/if}}
+
+    container.prepend(nav);
+
+    const toggle = nav.querySelector('#nav-toggle');
+    const mobile = nav.querySelector('#nav-mobile');
+    if (toggle && mobile) {
+        toggle.addEventListener('click', () => mobile.classList.toggle('hidden'));
+    }
+
+    return nav;
+}

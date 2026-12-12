@@ -69,6 +69,7 @@ pub struct ComponentData {
     pub timestamp: String,
     pub event_name: Option<String>,
     pub api_only: bool,
+    pub css_framework: String,
 }
 
 impl ComponentData {
@@ -83,6 +84,7 @@ impl ComponentData {
             timestamp: chrono::Utc::now().format("%Y%m%d%H%M%S").to_string(),
             event_name: None,
             api_only: false,
+            css_framework: String::new(),
         }
     }
 
@@ -93,6 +95,11 @@ impl ComponentData {
 
     pub fn with_api(mut self, api: bool) -> Self {
         self.api_only = api;
+        self
+    }
+
+    pub fn with_css(mut self, css: String) -> Self {
+        self.css_framework = css;
         self
     }
 }
@@ -201,6 +208,19 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_template_string("mail", include_str!("../../../templates/mail.rs.hbs"))?;
         hbs.register_template_string("channel", include_str!("../../../templates/channel.rs.hbs"))?;
         hbs.register_template_string("module", include_str!("../../../templates/module.rs.hbs"))?;
+
+        // ── Frontend component generation templates ──
+        hbs.register_template_string("frontend/navbar.js", include_str!("../../../templates/frontend/navbar.js.hbs"))?;
+        hbs.register_template_string("frontend/navbar.css", include_str!("../../../templates/frontend/navbar.css.hbs"))?;
+        hbs.register_template_string("frontend/sidebar.js", include_str!("../../../templates/frontend/sidebar.js.hbs"))?;
+        hbs.register_template_string("frontend/sidebar.css", include_str!("../../../templates/frontend/sidebar.css.hbs"))?;
+        hbs.register_template_string("frontend/header.js", include_str!("../../../templates/frontend/header.js.hbs"))?;
+        hbs.register_template_string("frontend/header.css", include_str!("../../../templates/frontend/header.css.hbs"))?;
+        hbs.register_template_string("frontend/footer.js", include_str!("../../../templates/frontend/footer.js.hbs"))?;
+        hbs.register_template_string("frontend/footer.css", include_str!("../../../templates/frontend/footer.css.hbs"))?;
+        hbs.register_template_string("frontend/signin.js", include_str!("../../../templates/frontend/signin.js.hbs"))?;
+        hbs.register_template_string("frontend/signup.js", include_str!("../../../templates/frontend/signup.js.hbs"))?;
+        hbs.register_template_string("frontend/auth.css", include_str!("../../../templates/frontend/auth.css.hbs"))?;
 
         // ── Infrastructure templates ──
         hbs.register_template_string("docker/Dockerfile", include_str!("../../../templates/docker/Dockerfile.hbs"))?;

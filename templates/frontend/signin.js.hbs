@@ -1,0 +1,113 @@
+import { api } from '../utils/api.js';
+
+export function renderSignIn(container) {
+{{#if (eq css_framework "tailwind")}}
+    container.innerHTML = `
+        <div class="min-h-screen flex items-center justify-center bg-[var(--color-bg)]">
+            <div class="w-full max-w-md bg-[var(--color-bg-card)] rounded-2xl p-8 border border-[var(--color-border)]">
+                <div class="text-center mb-8">
+                    <svg class="mx-auto mb-4" width="48" height="48" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#6C63FF"/><path d="M14 28L24 16L34 28" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 34L24 26L30 34" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <h1 class="text-2xl font-bold text-white">Sign In</h1>
+                    <p class="text-sm text-zinc-500 mt-1">Welcome back to {{PascalName}}</p>
+                </div>
+                <form id="signin-form" class="flex flex-col gap-4">
+                    <div>
+                        <label class="block text-sm text-zinc-400 mb-1">Email</label>
+                        <input type="email" name="email" required class="w-full px-4 py-2.5 bg-[#0F0F1A] border border-[var(--color-border)] rounded-lg text-white placeholder-zinc-600 focus:outline-none focus:border-[#6C63FF]" placeholder="you@example.com">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-zinc-400 mb-1">Password</label>
+                        <input type="password" name="password" required class="w-full px-4 py-2.5 bg-[#0F0F1A] border border-[var(--color-border)] rounded-lg text-white placeholder-zinc-600 focus:outline-none focus:border-[#6C63FF]" placeholder="••••••••">
+                    </div>
+                    <div class="flex items-center justify-between text-sm">
+                        <label class="flex items-center gap-2 text-zinc-400"><input type="checkbox" name="remember" class="rounded"> Remember me</label>
+                        <a href="/forgot-password" class="text-[#6C63FF] hover:underline">Forgot password?</a>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-[#6C63FF] hover:bg-[#5B54E6] text-white font-medium rounded-lg transition">Sign In</button>
+                    <p class="text-center text-sm text-zinc-500">Don't have an account? <a href="/signup" class="text-[#6C63FF] hover:underline">Sign Up</a></p>
+                </form>
+                <div id="signin-error" class="hidden mt-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm text-center"></div>
+            </div>
+        </div>
+    `;
+{{else if (eq css_framework "bootstrap")}}
+    container.innerHTML = `
+        <div class="min-vh-100 d-flex align-items-center justify-content-center" style="background:#0F0F1A">
+            <div class="card bg-dark text-white border-secondary" style="width:100%;max-width:420px">
+                <div class="card-body p-4">
+                    <div class="text-center mb-4">
+                        <svg class="mb-3" width="48" height="48" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#6C63FF"/><path d="M14 28L24 16L34 28" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 34L24 26L30 34" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <h3>Sign In</h3>
+                        <p class="text-secondary small">Welcome back to {{PascalName}}</p>
+                    </div>
+                    <form id="signin-form">
+                        <div class="mb-3">
+                            <label class="form-label small text-secondary">Email</label>
+                            <input type="email" name="email" required class="form-control bg-dark text-white border-secondary" placeholder="you@example.com">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small text-secondary">Password</label>
+                            <input type="password" name="password" required class="form-control bg-dark text-white border-secondary" placeholder="••••••••">
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="form-check"><input type="checkbox" class="form-check-input" name="remember"><label class="form-check-label small text-secondary">Remember me</label></div>
+                            <a href="/forgot-password" class="small" style="color:#6C63FF">Forgot password?</a>
+                        </div>
+                        <button type="submit" class="btn w-100" style="background:#6C63FF;color:#fff">Sign In</button>
+                        <p class="text-center small text-secondary mt-3">Don't have an account? <a href="/signup" style="color:#6C63FF">Sign Up</a></p>
+                    </form>
+                    <div id="signin-error" class="alert alert-danger d-none mt-3 small"></div>
+                </div>
+            </div>
+        </div>
+    `;
+{{else}}
+    container.innerHTML = `
+        <div class="syn-auth-page">
+            <div class="syn-auth-card">
+                <div class="syn-auth-header">
+                    <svg width="48" height="48" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#6C63FF"/><path d="M14 28L24 16L34 28" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 34L24 26L30 34" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <h1>Sign In</h1>
+                    <p>Welcome back to {{PascalName}}</p>
+                </div>
+                <form id="signin-form">
+                    <div class="syn-form-group">
+                        <label>Email</label>
+                        <input type="email" name="email" required placeholder="you@example.com">
+                    </div>
+                    <div class="syn-form-group">
+                        <label>Password</label>
+                        <input type="password" name="password" required placeholder="••••••••">
+                    </div>
+                    <div class="syn-form-row">
+                        <label class="syn-checkbox"><input type="checkbox" name="remember"> Remember me</label>
+                        <a href="/forgot-password">Forgot password?</a>
+                    </div>
+                    <button type="submit" class="syn-btn-primary">Sign In</button>
+                    <p class="syn-auth-link">Don't have an account? <a href="/signup">Sign Up</a></p>
+                </form>
+                <div id="signin-error" class="syn-alert-error hidden"></div>
+            </div>
+        </div>
+    `;
+{{/if}}
+
+    document.getElementById('signin-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = new FormData(e.target);
+        const errEl = document.getElementById('signin-error');
+        try {
+            const res = await api.post('/auth/login', {
+                email: form.get('email'),
+                password: form.get('password'),
+            });
+            if (res.token) {
+                localStorage.setItem('token', res.token);
+                window.location.href = '/';
+            }
+        } catch (err) {
+            errEl.textContent = err.message || 'Invalid credentials';
+            errEl.classList.remove('hidden', 'd-none');
+        }
+    });
+}

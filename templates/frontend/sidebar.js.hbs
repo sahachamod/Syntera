@@ -1,0 +1,61 @@
+export function createSidebar(container) {
+    const sidebar = document.createElement('aside');
+{{#if (eq css_framework "tailwind")}}
+    sidebar.className = 'w-64 min-h-screen bg-[var(--color-bg-card)] border-r border-[var(--color-border)] p-4 flex-shrink-0';
+    sidebar.innerHTML = `
+        <div class="mb-6">
+            <h2 class="text-sm font-semibold text-zinc-500 uppercase tracking-wider mb-3">Navigation</h2>
+            <nav class="flex flex-col gap-1">
+                <a href="/" class="px-3 py-2 rounded-lg text-sm text-zinc-400 hover:bg-white/5 hover:text-white transition">Dashboard</a>
+                <a href="/users" class="px-3 py-2 rounded-lg text-sm text-zinc-400 hover:bg-white/5 hover:text-white transition">Users</a>
+                <a href="/settings" class="px-3 py-2 rounded-lg text-sm text-zinc-400 hover:bg-white/5 hover:text-white transition">Settings</a>
+            </nav>
+        </div>
+        <div>
+            <h2 class="text-sm font-semibold text-zinc-500 uppercase tracking-wider mb-3">Resources</h2>
+            <nav class="flex flex-col gap-1">
+                <a href="/docs" class="px-3 py-2 rounded-lg text-sm text-zinc-400 hover:bg-white/5 hover:text-white transition">Documentation</a>
+                <a href="/support" class="px-3 py-2 rounded-lg text-sm text-zinc-400 hover:bg-white/5 hover:text-white transition">Support</a>
+            </nav>
+        </div>
+    `;
+{{else if (eq css_framework "bootstrap")}}
+    sidebar.className = 'bg-dark text-white p-3';
+    sidebar.style.cssText = 'width:260px;min-height:100vh;flex-shrink:0';
+    sidebar.innerHTML = `
+        <h6 class="text-uppercase text-secondary small mb-3">Navigation</h6>
+        <ul class="nav flex-column mb-4">
+            <li class="nav-item"><a class="nav-link text-light" href="/">Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link text-light" href="/users">Users</a></li>
+            <li class="nav-item"><a class="nav-link text-light" href="/settings">Settings</a></li>
+        </ul>
+        <h6 class="text-uppercase text-secondary small mb-3">Resources</h6>
+        <ul class="nav flex-column">
+            <li class="nav-item"><a class="nav-link text-light" href="/docs">Documentation</a></li>
+            <li class="nav-item"><a class="nav-link text-light" href="/support">Support</a></li>
+        </ul>
+    `;
+{{else}}
+    sidebar.className = 'syn-sidebar';
+    sidebar.innerHTML = `
+        <div class="syn-sidebar-section">
+            <h3 class="syn-sidebar-heading">Navigation</h3>
+            <nav class="syn-sidebar-nav">
+                <a href="/">Dashboard</a>
+                <a href="/users">Users</a>
+                <a href="/settings">Settings</a>
+            </nav>
+        </div>
+        <div class="syn-sidebar-section">
+            <h3 class="syn-sidebar-heading">Resources</h3>
+            <nav class="syn-sidebar-nav">
+                <a href="/docs">Documentation</a>
+                <a href="/support">Support</a>
+            </nav>
+        </div>
+    `;
+{{/if}}
+
+    container.prepend(sidebar);
+    return sidebar;
+}

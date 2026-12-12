@@ -7,6 +7,19 @@ use crate::GenerateComponent;
 use crate::templates::{TemplateEngine, ComponentData};
 use super::{ensure_syntara_project, to_pascal_case, to_snake_case};
 
+fn read_css_framework() -> String {
+    let content = fs::read_to_string("syntara.toml").unwrap_or_default();
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("css_framework") {
+            if let Some(val) = trimmed.split('=').nth(1) {
+                return val.trim().trim_matches('"').to_string();
+            }
+        }
+    }
+    "none".to_string()
+}
+
 pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
     ensure_syntara_project()?;
     let engine = TemplateEngine::new()?;
@@ -95,6 +108,30 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
         GenerateComponent::Channel { name } => {
             generate_file(&engine, "channel", &name, "src/app/http/controllers", None)?;
         }
+        GenerateComponent::Navbar { name } => {
+            let n = name.unwrap_or_else(|| "Navbar".into());
+            generate_frontend_component(&engine, "navbar", &n, true)?;
+        }
+        GenerateComponent::Sidebar { name } => {
+            let n = name.unwrap_or_else(|| "Sidebar".into());
+            generate_frontend_component(&engine, "sidebar", &n, true)?;
+        }
+        GenerateComponent::Header { name } => {
+            let n = name.unwrap_or_else(|| "Header".into());
+            generate_frontend_component(&engine, "header", &n, true)?;
+        }
+        GenerateComponent::Footer { name } => {
+            let n = name.unwrap_or_else(|| "Footer".into());
+            generate_frontend_component(&engine, "footer", &n, true)?;
+        }
+        GenerateComponent::Signin { name } => {
+            let n = name.unwrap_or_else(|| "SignIn".into());
+            generate_frontend_page(&engine, "signin", &n)?;
+        }
+        GenerateComponent::Signup { name } => {
+            let n = name.unwrap_or_else(|| "SignUp".into());
+            generate_frontend_page(&engine, "signup", &n)?;
+        }
     }
 
     Ok(())
@@ -166,6 +203,91 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
     println!("    1. Add routes in src/routes/api.rs");
     println!("    2. Register model in src/app/models/mod.rs");
     println!("    3. Run: syntara db migrate");
+    println!();
+
+    Ok(())
+}
+
+fn generate_frontend_component(
+    engine: &TemplateEngine,
+    template: &str,
+    name: &str,
+    has_css: bool,
+) -> anyhow::Result<()> {
+    let css = read_css_framework();
+    let data = ComponentData::new(name).with_css(css.clone());
+
+    let js_content = engine.render(&format!("frontend/{}.js", template), &data)?;
+    let comp_dir = Path::new("frontend/src/components");
+    fs::create_dir_all(comp_dir)?;
+
+    let js_path = comp_dir.join(format!("{}.js", to_snake_case(name)));
+    write_file(&js_path, &js_content, template, name)?;
+
+    if has_css {
+        let css_template = if template == "signin" || template == "signup" {
+            "frontend/auth.css".to_string()
+        } else {
+            format!("frontend/{}.css", template)
+        };
+        let css_content = engine.render(&css_template, &data)?;
+        let trimmed = css_content.trim();
+        if !trimmed.is_empty() {
+            let css_dir = Path::new("frontend/src/assets/css/components");
+            fs::create_dir_all(css_dir)?;
+            let css_path = css_dir.join(format!("{}.css", to_snake_case(name)));
+            write_file(&css_path, &css_content, &format!("{} styles", template), name)?;
+        }
+    }
+
+    println!(
+        "\n  {} Frontend component {} generated!",
+        style("✅").green().bold(),
+        style(to_pascal_case(name)).cyan()
+    );
+    println!("    CSS framework: {}\n", style(&css).dim());
+    println!("    {}  Import in your app:", style("→").cyan());
+    println!("    import {{ create{} }} from './components/{}.js';", to_pascal_case(name), to_snake_case(name));
+    println!();
+
+    Ok(())
+}
+
+fn generate_frontend_page(
+    engine: &TemplateEngine,
+    template: &str,
+    name: &str,
+) -> anyhow::Result<()> {
+    let css = read_css_framework();
+    let data = ComponentData::new(name).with_css(css.clone());
+
+    let js_content = engine.render(&format!("frontend/{}.js", template), &data)?;
+    let page_dir = Path::new("frontend/src/pages");
+    fs::create_dir_all(page_dir)?;
+
+    let js_path = page_dir.join(format!("{}.js", to_snake_case(name)));
+    write_file(&js_path, &js_content, template, name)?;
+
+    let css_content = engine.render("frontend/auth.css", &data)?;
+    let trimmed = css_content.trim();
+    if !trimmed.is_empty() {
+        let css_dir = Path::new("frontend/src/assets/css/pages");
+        fs::create_dir_all(css_dir)?;
+        let css_path = css_dir.join("auth.css");
+        if !css_path.exists() {
+            write_file(&css_path, &css_content, "auth styles", name)?;
+        }
+    }
+
+    let fn_name = if template == "signin" { "renderSignIn" } else { "renderSignUp" };
+    println!(
+        "\n  {} Frontend page {} generated!",
+        style("✅").green().bold(),
+        style(to_pascal_case(name)).cyan()
+    );
+    println!("    CSS framework: {}\n", style(&css).dim());
+    println!("    {}  Import in your router:", style("→").cyan());
+    println!("    import {{ {} }} from './pages/{}.js';", fn_name, to_snake_case(name));
     println!();
 
     Ok(())

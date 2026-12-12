@@ -1,0 +1,75 @@
+{{#unless (eq css_framework "tailwind")}}
+{{#unless (eq css_framework "bootstrap")}}
+.syn-auth-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0F0F1A;
+}
+.syn-auth-card {
+    width: 100%;
+    max-width: 420px;
+    background: #1A1A2E;
+    border: 1px solid #27273A;
+    border-radius: 16px;
+    padding: 2rem;
+}
+.syn-auth-header { text-align: center; margin-bottom: 2rem; }
+.syn-auth-header svg { margin-bottom: 1rem; }
+.syn-auth-header h1 { font-size: 1.5rem; font-weight: 700; color: #fff; margin: 0; }
+.syn-auth-header p { font-size: 0.9rem; color: #71717A; margin: 0.25rem 0 0; }
+.syn-form-group { margin-bottom: 1rem; }
+.syn-form-group label { display: block; font-size: 0.85rem; color: #A1A1AA; margin-bottom: 0.4rem; }
+.syn-form-group input {
+    width: 100%;
+    padding: 0.65rem 1rem;
+    background: #0F0F1A;
+    border: 1px solid #27273A;
+    border-radius: 8px;
+    color: #E4E4E7;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+}
+.syn-form-group input:focus { border-color: #6C63FF; }
+.syn-form-group input::placeholder { color: #3F3F46; }
+.syn-form-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.25rem;
+    font-size: 0.85rem;
+}
+.syn-form-row a { color: #6C63FF; text-decoration: none; }
+.syn-form-row a:hover { text-decoration: underline; }
+.syn-checkbox { color: #A1A1AA; display: flex; align-items: center; gap: 0.5rem; }
+.syn-btn-primary {
+    width: 100%;
+    padding: 0.7rem;
+    background: #6C63FF;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.syn-btn-primary:hover { background: #5B54E6; }
+.syn-auth-link { text-align: center; font-size: 0.85rem; color: #71717A; margin-top: 1rem; }
+.syn-auth-link a { color: #6C63FF; text-decoration: none; }
+.syn-auth-link a:hover { text-decoration: underline; }
+.syn-alert-error {
+    margin-top: 1rem;
+    padding: 0.75rem;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 8px;
+    color: #EF4444;
+    font-size: 0.85rem;
+    text-align: center;
+}
+.hidden { display: none; }
+{{/unless}}
+{{/unless}}

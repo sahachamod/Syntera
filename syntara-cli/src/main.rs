@@ -197,6 +197,20 @@ pub enum GenerateComponent {
     Mail { name: String },
     /// Generate a WebSocket channel
     Channel { name: String },
+    /// Generate a navbar component (frontend)
+    Navbar { name: Option<String> },
+    /// Generate a sidebar component (frontend)
+    Sidebar { name: Option<String> },
+    /// Generate a header component (frontend)
+    Header { name: Option<String> },
+    /// Generate a footer component (frontend)
+    Footer { name: Option<String> },
+    /// Generate a sign-in page (frontend)
+    #[command(alias = "login")]
+    Signin { name: Option<String> },
+    /// Generate a sign-up page (frontend)
+    #[command(alias = "register")]
+    Signup { name: Option<String> },
 }
 
 #[derive(Subcommand)]

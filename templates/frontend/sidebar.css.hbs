@@ -1,0 +1,36 @@
+{{#unless (eq css_framework "tailwind")}}
+{{#unless (eq css_framework "bootstrap")}}
+.syn-sidebar {
+    width: 260px;
+    min-height: 100vh;
+    background: #1A1A2E;
+    border-right: 1px solid #27273A;
+    padding: 1.5rem 1rem;
+    flex-shrink: 0;
+}
+.syn-sidebar-section { margin-bottom: 2rem; }
+.syn-sidebar-heading {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #71717A;
+    margin-bottom: 0.75rem;
+    font-weight: 600;
+}
+.syn-sidebar-nav { display: flex; flex-direction: column; gap: 2px; }
+.syn-sidebar-nav a {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    color: #A1A1AA;
+    text-decoration: none;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+}
+.syn-sidebar-nav a:hover,
+.syn-sidebar-nav a.active {
+    background: rgba(255,255,255,0.05);
+    color: #fff;
+}
+{{/unless}}
+{{/unless}}
