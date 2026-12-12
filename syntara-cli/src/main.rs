@@ -211,6 +211,48 @@ pub enum GenerateComponent {
     /// Generate a sign-up page (frontend)
     #[command(alias = "register")]
     Signup { name: Option<String> },
+    // ── UI Components ──
+    /// Generate a button component
+    Button,
+    /// Generate an input component
+    Input,
+    /// Generate a textarea component
+    Textarea,
+    /// Generate a select/dropdown component
+    Select,
+    /// Generate a checkbox component
+    Checkbox,
+    /// Generate a radio button group component
+    Radio,
+    /// Generate a toggle switch component
+    Switch,
+    /// Generate a range slider component
+    Slider,
+    /// Generate a date picker component
+    #[command(alias = "date-picker")]
+    Datepicker,
+    /// Generate a time picker component
+    #[command(alias = "time-picker")]
+    Timepicker,
+    /// Generate a file upload component
+    #[command(alias = "file-upload")]
+    Fileupload,
+    /// Generate a search input component
+    Search,
+    /// Generate a label component
+    Label,
+    /// Generate a tooltip component
+    Tooltip,
+    /// Generate a badge component
+    Badge,
+    /// Generate an avatar component
+    Avatar,
+    /// Generate a spinner/loading component
+    Spinner,
+    /// Generate a progress bar component
+    Progress,
+    /// Generate a skeleton loader component
+    Skeleton,
 }
 
 #[derive(Subcommand)]

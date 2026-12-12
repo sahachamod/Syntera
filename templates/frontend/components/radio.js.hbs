@@ -1,0 +1,78 @@
+export function createRadio(container, opts = {}) {
+    const { label, name, options = [], value, onChange, disabled = false } = opts;
+    const wrap = document.createElement('fieldset');
+    const groupName = name || `radio-${Math.random().toString(36).slice(2, 8)}`;
+{{#if (eq css_framework "tailwind")}}
+    wrap.className = 'flex flex-col gap-2';
+    if (label) {
+        const legend = document.createElement('legend');
+        legend.className = 'text-sm font-medium text-[#e4e4e7] mb-1';
+        legend.textContent = label;
+        wrap.appendChild(legend);
+    }
+    options.forEach(opt => {
+        const item = document.createElement('label');
+        item.className = `inline-flex items-center gap-2.5 cursor-pointer ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`;
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = groupName;
+        input.value = opt.value;
+        input.checked = opt.value === value;
+        input.disabled = disabled;
+        input.className = 'sr-only peer';
+        const circle = document.createElement('div');
+        circle.className = 'w-5 h-5 rounded-full border border-[#1e1e2e] bg-[#12121a] flex items-center justify-center peer-checked:border-[#6c63ff] transition-all';
+        const dot = document.createElement('div');
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#6c63ff] scale-0 peer-checked:scale-100 transition-transform';
+        circle.appendChild(dot);
+        const lbl = document.createElement('span');
+        lbl.className = 'text-sm text-[#e4e4e7]';
+        lbl.textContent = opt.label;
+        item.appendChild(input);
+        item.appendChild(circle);
+        item.appendChild(lbl);
+        input.addEventListener('change', () => { if (onChange) onChange(opt.value); });
+        wrap.appendChild(item);
+    });
+{{else}}
+    Object.assign(wrap.style, { display: 'flex', flexDirection: 'column', gap: '0.5rem', border: 'none', padding: '0', margin: '0' });
+    if (label) {
+        const legend = document.createElement('legend');
+        Object.assign(legend.style, { fontSize: '0.875rem', fontWeight: '500', color: '#e4e4e7', marginBottom: '0.25rem' });
+        legend.textContent = label;
+        wrap.appendChild(legend);
+    }
+    options.forEach(opt => {
+        const item = document.createElement('label');
+        Object.assign(item.style, { display: 'inline-flex', alignItems: 'center', gap: '0.625rem', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? '0.5' : '1' });
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.name = groupName;
+        input.value = opt.value;
+        input.checked = opt.value === value;
+        input.disabled = disabled;
+        Object.assign(input.style, { position: 'absolute', opacity: '0', width: '0', height: '0' });
+        const circle = document.createElement('div');
+        Object.assign(circle.style, { width: '1.25rem', height: '1.25rem', borderRadius: '50%', border: `1px solid ${opt.value === value ? '#6c63ff' : '#1e1e2e'}`, background: '#12121a', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 150ms' });
+        const dot = document.createElement('div');
+        Object.assign(dot.style, { width: '0.625rem', height: '0.625rem', borderRadius: '50%', background: '#6c63ff', transform: opt.value === value ? 'scale(1)' : 'scale(0)', transition: 'transform 150ms' });
+        circle.appendChild(dot);
+        const lbl = document.createElement('span');
+        Object.assign(lbl.style, { fontSize: '0.875rem', color: '#e4e4e7' });
+        lbl.textContent = opt.label;
+        item.appendChild(input);
+        item.appendChild(circle);
+        item.appendChild(lbl);
+        input.addEventListener('change', () => {
+            wrap.querySelectorAll('div').forEach(d => { if (d.style.borderRadius === '50%' && d.style.width === '1.25rem') d.style.borderColor = '#1e1e2e'; });
+            circle.style.borderColor = '#6c63ff';
+            wrap.querySelectorAll('div').forEach(d => { if (d.style.borderRadius === '50%' && d.style.width === '0.625rem') d.style.transform = 'scale(0)'; });
+            dot.style.transform = 'scale(1)';
+            if (onChange) onChange(opt.value);
+        });
+        wrap.appendChild(item);
+    });
+{{/if}}
+    if (container) container.appendChild(wrap);
+    return wrap;
+}

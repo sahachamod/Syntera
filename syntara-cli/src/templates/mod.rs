@@ -237,6 +237,27 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_template_string("frontend/auth_controller.rs", include_str!("../../../templates/frontend/auth_controller.rs.hbs"))?;
         hbs.register_template_string("frontend/create_users_migration.sql", include_str!("../../../templates/frontend/create_users_migration.sql.hbs"))?;
 
+        // ── UI component generation templates ──
+        hbs.register_template_string("frontend/components/button.js", include_str!("../../../templates/frontend/components/button.js.hbs"))?;
+        hbs.register_template_string("frontend/components/input.js", include_str!("../../../templates/frontend/components/input.js.hbs"))?;
+        hbs.register_template_string("frontend/components/textarea.js", include_str!("../../../templates/frontend/components/textarea.js.hbs"))?;
+        hbs.register_template_string("frontend/components/select.js", include_str!("../../../templates/frontend/components/select.js.hbs"))?;
+        hbs.register_template_string("frontend/components/checkbox.js", include_str!("../../../templates/frontend/components/checkbox.js.hbs"))?;
+        hbs.register_template_string("frontend/components/radio.js", include_str!("../../../templates/frontend/components/radio.js.hbs"))?;
+        hbs.register_template_string("frontend/components/switch.js", include_str!("../../../templates/frontend/components/switch.js.hbs"))?;
+        hbs.register_template_string("frontend/components/slider.js", include_str!("../../../templates/frontend/components/slider.js.hbs"))?;
+        hbs.register_template_string("frontend/components/datepicker.js", include_str!("../../../templates/frontend/components/datepicker.js.hbs"))?;
+        hbs.register_template_string("frontend/components/timepicker.js", include_str!("../../../templates/frontend/components/timepicker.js.hbs"))?;
+        hbs.register_template_string("frontend/components/fileupload.js", include_str!("../../../templates/frontend/components/fileupload.js.hbs"))?;
+        hbs.register_template_string("frontend/components/search.js", include_str!("../../../templates/frontend/components/search.js.hbs"))?;
+        hbs.register_template_string("frontend/components/label.js", include_str!("../../../templates/frontend/components/label.js.hbs"))?;
+        hbs.register_template_string("frontend/components/tooltip.js", include_str!("../../../templates/frontend/components/tooltip.js.hbs"))?;
+        hbs.register_template_string("frontend/components/badge.js", include_str!("../../../templates/frontend/components/badge.js.hbs"))?;
+        hbs.register_template_string("frontend/components/avatar.js", include_str!("../../../templates/frontend/components/avatar.js.hbs"))?;
+        hbs.register_template_string("frontend/components/spinner.js", include_str!("../../../templates/frontend/components/spinner.js.hbs"))?;
+        hbs.register_template_string("frontend/components/progress.js", include_str!("../../../templates/frontend/components/progress.js.hbs"))?;
+        hbs.register_template_string("frontend/components/skeleton.js", include_str!("../../../templates/frontend/components/skeleton.js.hbs"))?;
+
         // ── Infrastructure templates ──
         hbs.register_template_string("docker/Dockerfile", include_str!("../../../templates/docker/Dockerfile.hbs"))?;
         hbs.register_template_string("docker/docker-compose.yml", include_str!("../../../templates/docker/docker-compose.yml.hbs"))?;

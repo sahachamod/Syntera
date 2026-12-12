@@ -1,0 +1,23 @@
+export function createLabel(container, opts = {}) {
+    const { text = '', htmlFor = '', required = false } = opts;
+    const label = document.createElement('label');
+    if (htmlFor) label.setAttribute('for', htmlFor);
+{{#if (eq css_framework "tailwind")}}
+    label.className = 'block text-sm font-medium text-zinc-300 mb-1';
+{{else}}
+    label.style.cssText = 'display:block;font-size:14px;font-weight:500;color:#d4d4d8;margin-bottom:4px';
+{{/if}}
+    label.textContent = text;
+    if (required) {
+        const asterisk = document.createElement('span');
+{{#if (eq css_framework "tailwind")}}
+        asterisk.className = 'text-red-500 ml-0.5';
+{{else}}
+        asterisk.style.cssText = 'color:#ef4444;margin-left:2px';
+{{/if}}
+        asterisk.textContent = '*';
+        label.appendChild(asterisk);
+    }
+    if (container) container.appendChild(label);
+    return label;
+}

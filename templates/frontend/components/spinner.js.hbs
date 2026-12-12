@@ -1,0 +1,26 @@
+const SIZES = { sm: 16, md: 24, lg: 40 };
+
+export function createSpinner(container, opts = {}) {
+    const size = SIZES[opts.size] || SIZES.md;
+    const color = opts.color || '#6c63ff';
+    const wrapper = document.createElement('div');
+{{#if (eq css_framework "tailwind")}}
+    wrapper.className = 'inline-flex items-center justify-center';
+{{else}}
+    wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center';
+{{/if}}
+    wrapper.innerHTML = `
+        <svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" style="animation:syntara-spin 1s linear infinite">
+            <circle cx="12" cy="12" r="10" stroke="${color}" stroke-opacity="0.25" stroke-width="3"/>
+            <path d="M12 2a10 10 0 019.95 9" stroke="${color}" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+    `;
+    if (!document.getElementById('syntara-spinner-style')) {
+        const style = document.createElement('style');
+        style.id = 'syntara-spinner-style';
+        style.textContent = '@keyframes syntara-spin{to{transform:rotate(360deg)}}';
+        document.head.appendChild(style);
+    }
+    if (container) container.appendChild(wrapper);
+    return wrapper;
+}

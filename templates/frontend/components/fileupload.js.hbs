@@ -1,0 +1,65 @@
+export function createFileUpload(container, opts = {}) {
+    const { label, accept = '', multiple = false, maxSize, onChange } = opts;
+    const wrapper = document.createElement('div');
+{{#if (eq css_framework "tailwind")}}
+    wrapper.className = 'w-full';
+    wrapper.innerHTML = `
+        ${label ? `<label class="block text-sm font-medium text-zinc-300 mb-1">${label}</label>` : ''}
+        <div class="border-2 border-dashed border-[#1e1e2e] rounded-lg p-6 text-center cursor-pointer hover:border-[#6c63ff] transition-colors" data-drop>
+            <svg class="mx-auto mb-2 text-zinc-500" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <p class="text-sm text-zinc-400">Drag & drop files here or <span class="text-[#6c63ff] font-medium">browse</span></p>
+            ${accept ? `<p class="text-xs text-zinc-600 mt-1">${accept}</p>` : ''}
+            <input type="file" class="hidden" ${accept ? `accept="${accept}"` : ''} ${multiple ? 'multiple' : ''}>
+        </div>
+        <div class="mt-2 space-y-1" data-list></div>
+    `;
+{{else}}
+    wrapper.innerHTML = `
+        ${label ? `<label style="display:block;font-size:14px;font-weight:500;color:#d4d4d8;margin-bottom:4px">${label}</label>` : ''}
+        <div style="border:2px dashed #1e1e2e;border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:border-color .2s" data-drop>
+            <svg style="margin:0 auto 8px;color:#71717a" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <p style="font-size:14px;color:#a1a1aa">Drag & drop files here or <span style="color:#6c63ff;font-weight:500">browse</span></p>
+            ${accept ? `<p style="font-size:12px;color:#52525b;margin-top:4px">${accept}</p>` : ''}
+            <input type="file" style="display:none" ${accept ? `accept="${accept}"` : ''} ${multiple ? 'multiple' : ''}>
+        </div>
+        <div style="margin-top:8px" data-list></div>
+    `;
+{{/if}}
+
+    const drop = wrapper.querySelector('[data-drop]');
+    const input = wrapper.querySelector('input[type=file]');
+    const list = wrapper.querySelector('[data-list]');
+
+    const handleFiles = (files) => {
+        list.innerHTML = '';
+        for (const f of files) {
+            if (maxSize && f.size > maxSize) continue;
+            const item = document.createElement('div');
+{{#if (eq css_framework "tailwind")}}
+            item.className = 'flex items-center gap-2 text-sm text-zinc-400';
+{{else}}
+            item.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:14px;color:#a1a1aa';
+{{/if}}
+            item.textContent = `${f.name} (${(f.size / 1024).toFixed(1)} KB)`;
+            list.appendChild(item);
+        }
+        if (onChange) onChange(files);
+    };
+
+    drop.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => handleFiles(input.files));
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.style.borderColor = '#6c63ff'; });
+    drop.addEventListener('dragleave', () => { drop.style.borderColor = '#1e1e2e'; });
+    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.style.borderColor = '#1e1e2e'; handleFiles(e.dataTransfer.files); });
+
+    if (container) container.appendChild(wrapper);
+    return wrapper;
+}

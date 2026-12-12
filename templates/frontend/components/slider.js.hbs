@@ -1,0 +1,63 @@
+export function createSlider(container, opts = {}) {
+    const { label, min = 0, max = 100, step = 1, value = 50, showValue = true, onChange } = opts;
+    const wrap = document.createElement('div');
+{{#if (eq css_framework "tailwind")}}
+    wrap.className = 'flex flex-col gap-2';
+    if (label || showValue) {
+        const header = document.createElement('div');
+        header.className = 'flex items-center justify-between';
+        if (label) {
+            const lbl = document.createElement('span');
+            lbl.className = 'text-sm font-medium text-[#e4e4e7]';
+            lbl.textContent = label;
+            header.appendChild(lbl);
+        }
+        const val = document.createElement('span');
+        val.className = 'text-sm text-[#6c63ff] font-mono';
+        val.textContent = value;
+        header.appendChild(val);
+        wrap.appendChild(header);
+        wrap._valDisplay = val;
+    }
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = min;
+    input.max = max;
+    input.step = step;
+    input.value = value;
+    input.className = 'w-full h-2 rounded-full appearance-none cursor-pointer bg-[#1e1e2e] accent-[#6c63ff] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#6c63ff] [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:hover:scale-110 [&::-webkit-slider-thumb]:transition-transform';
+{{else}}
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:0.5rem';
+    if (label || showValue) {
+        const header = document.createElement('div');
+        Object.assign(header.style, { display: 'flex', alignItems: 'center', justifyContent: 'space-between' });
+        if (label) {
+            const lbl = document.createElement('span');
+            Object.assign(lbl.style, { fontSize: '0.875rem', fontWeight: '500', color: '#e4e4e7' });
+            lbl.textContent = label;
+            header.appendChild(lbl);
+        }
+        const val = document.createElement('span');
+        Object.assign(val.style, { fontSize: '0.875rem', color: '#6c63ff', fontFamily: 'monospace' });
+        val.textContent = value;
+        header.appendChild(val);
+        wrap.appendChild(header);
+        wrap._valDisplay = val;
+    }
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = min;
+    input.max = max;
+    input.step = step;
+    input.value = value;
+    Object.assign(input.style, { width: '100%', height: '0.5rem', borderRadius: '999px', appearance: 'none', background: '#1e1e2e', cursor: 'pointer', accentColor: '#6c63ff' });
+{{/if}}
+    input.addEventListener('input', () => {
+        if (wrap._valDisplay) wrap._valDisplay.textContent = input.value;
+        if (onChange) onChange(Number(input.value));
+    });
+    wrap.appendChild(input);
+    if (container) container.appendChild(wrap);
+    wrap.input = input;
+    return wrap;
+}

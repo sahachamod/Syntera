@@ -1,0 +1,36 @@
+export function createTooltip(target, opts = {}) {
+    const { text = '', position = 'top' } = opts;
+    if (!target || !text) return;
+
+    if (!document.getElementById('syntara-tooltip-style')) {
+        const style = document.createElement('style');
+        style.id = 'syntara-tooltip-style';
+        style.textContent = `.syntara-tip{position:absolute;padding:6px 10px;font-size:12px;color:#e4e4e7;background:#1e1e2e;border:1px solid #27273a;border-radius:6px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:9999}.syntara-tip.show{opacity:1}.syntara-tip::after{content:'';position:absolute;border:5px solid transparent}.syntara-tip[data-pos=top]{transform:translateX(-50%)}.syntara-tip[data-pos=top]::after{top:100%;left:50%;transform:translateX(-50%);border-top-color:#1e1e2e}.syntara-tip[data-pos=bottom]{transform:translateX(-50%)}.syntara-tip[data-pos=bottom]::after{bottom:100%;left:50%;transform:translateX(-50%);border-bottom-color:#1e1e2e}.syntara-tip[data-pos=left]::after{left:100%;top:50%;transform:translateY(-50%);border-left-color:#1e1e2e}.syntara-tip[data-pos=right]::after{right:100%;top:50%;transform:translateY(-50%);border-right-color:#1e1e2e}`;
+        document.head.appendChild(style);
+    }
+
+    target.style.position = target.style.position || 'relative';
+    const tip = document.createElement('div');
+    tip.className = 'syntara-tip';
+    tip.dataset.pos = position;
+    tip.textContent = text;
+
+    const show = () => {
+        document.body.appendChild(tip);
+        const r = target.getBoundingClientRect();
+        const t = tip.getBoundingClientRect();
+        let top, left;
+        if (position === 'top') { top = r.top - t.height - 8; left = r.left + r.width / 2; }
+        else if (position === 'bottom') { top = r.bottom + 8; left = r.left + r.width / 2; }
+        else if (position === 'left') { top = r.top + (r.height - t.height) / 2; left = r.left - t.width - 8; }
+        else { top = r.top + (r.height - t.height) / 2; left = r.right + 8; }
+        tip.style.top = (top + window.scrollY) + 'px';
+        tip.style.left = (left + window.scrollX) + 'px';
+        requestAnimationFrame(() => tip.classList.add('show'));
+    };
+    const hide = () => { tip.classList.remove('show'); setTimeout(() => tip.remove(), 150); };
+
+    target.addEventListener('mouseenter', show);
+    target.addEventListener('mouseleave', hide);
+    return { destroy: () => { target.removeEventListener('mouseenter', show); target.removeEventListener('mouseleave', hide); tip.remove(); } };
+}

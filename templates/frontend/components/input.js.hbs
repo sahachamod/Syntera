@@ -1,0 +1,83 @@
+export function createInput(container, opts = {}) {
+    const { label, type = 'text', placeholder = '', required = false, error, value = '', id } = opts;
+    const wrap = document.createElement('div');
+    const inputId = id || `input-${Math.random().toString(36).slice(2, 8)}`;
+{{#if (eq css_framework "tailwind")}}
+    wrap.className = 'flex flex-col gap-1.5';
+    if (label) {
+        const lbl = document.createElement('label');
+        lbl.htmlFor = inputId;
+        lbl.className = 'text-sm font-medium text-[#e4e4e7]';
+        lbl.textContent = label + (required ? ' *' : '');
+        wrap.appendChild(lbl);
+    }
+    const inputWrap = document.createElement('div');
+    inputWrap.className = 'relative';
+    const inp = document.createElement('input');
+    inp.type = type === 'password' ? 'password' : type;
+    inp.id = inputId;
+    inp.placeholder = placeholder;
+    inp.required = required;
+    inp.value = value;
+    inp.className = `w-full px-3 py-2 text-sm bg-[#12121a] border rounded-lg text-[#e4e4e7] placeholder-[#52525b] transition-colors focus:outline-none focus:ring-2 focus:ring-[#6c63ff] focus:border-transparent ${error ? 'border-red-500' : 'border-[#1e1e2e]'}`;
+    inputWrap.appendChild(inp);
+    if (type === 'password') {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'absolute right-3 top-1/2 -translate-y-1/2 text-[#71717a] hover:text-[#e4e4e7] transition-colors';
+        toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        toggle.onclick = () => { inp.type = inp.type === 'password' ? 'text' : 'password'; };
+        inputWrap.appendChild(toggle);
+    }
+    wrap.appendChild(inputWrap);
+    if (error) {
+        const err = document.createElement('p');
+        err.className = 'text-xs text-red-400';
+        err.textContent = error;
+        wrap.appendChild(err);
+    }
+{{else}}
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:0.375rem';
+    if (label) {
+        const lbl = document.createElement('label');
+        lbl.htmlFor = inputId;
+        Object.assign(lbl.style, { fontSize: '0.875rem', fontWeight: '500', color: '#e4e4e7' });
+        lbl.textContent = label + (required ? ' *' : '');
+        wrap.appendChild(lbl);
+    }
+    const inputWrap = document.createElement('div');
+    inputWrap.style.position = 'relative';
+    const inp = document.createElement('input');
+    inp.type = type === 'password' ? 'password' : type;
+    inp.id = inputId;
+    inp.placeholder = placeholder;
+    inp.required = required;
+    inp.value = value;
+    Object.assign(inp.style, {
+        width: '100%', padding: '0.5rem 0.75rem', fontSize: '0.875rem',
+        background: '#12121a', border: `1px solid ${error ? '#ef4444' : '#1e1e2e'}`,
+        borderRadius: '0.5rem', color: '#e4e4e7', outline: 'none', fontFamily: 'inherit', transition: 'border-color 150ms'
+    });
+    inp.onfocus = () => { inp.style.borderColor = '#6c63ff'; inp.style.boxShadow = '0 0 0 2px rgba(108,99,255,.3)'; };
+    inp.onblur = () => { inp.style.borderColor = error ? '#ef4444' : '#1e1e2e'; inp.style.boxShadow = ''; };
+    inputWrap.appendChild(inp);
+    if (type === 'password') {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        Object.assign(toggle.style, { position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#71717a', cursor: 'pointer' });
+        toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        toggle.onclick = () => { inp.type = inp.type === 'password' ? 'text' : 'password'; };
+        inputWrap.appendChild(toggle);
+    }
+    wrap.appendChild(inputWrap);
+    if (error) {
+        const err = document.createElement('p');
+        Object.assign(err.style, { fontSize: '0.75rem', color: '#f87171' });
+        err.textContent = error;
+        wrap.appendChild(err);
+    }
+{{/if}}
+    if (container) container.appendChild(wrap);
+    wrap.input = inp;
+    return wrap;
+}

@@ -1,0 +1,34 @@
+export function createTimePicker(container, opts = {}) {
+    const { label, value = '', step, onChange } = opts;
+    const wrapper = document.createElement('div');
+{{#if (eq css_framework "tailwind")}}
+    wrapper.className = 'w-full';
+    wrapper.innerHTML = `
+        ${label ? `<label class="block text-sm font-medium text-zinc-300 mb-1">${label}</label>` : ''}
+        <div class="relative">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                <path d="M8 4v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+            </svg>
+            <input type="time" class="w-full pl-10 pr-3 py-2 text-sm bg-[#12121a] border border-[#1e1e2e] rounded-lg text-zinc-200 focus:outline-none focus:border-[#6c63ff] focus:ring-1 focus:ring-[#6c63ff] [color-scheme:dark]"
+                ${value ? `value="${value}"` : ''} ${step ? `step="${step}"` : ''}>
+        </div>
+    `;
+{{else}}
+    wrapper.innerHTML = `
+        ${label ? `<label style="display:block;font-size:14px;font-weight:500;color:#d4d4d8;margin-bottom:4px">${label}</label>` : ''}
+        <div style="position:relative">
+            <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#71717a;pointer-events:none" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5" fill="none"/>
+                <path d="M8 4v4l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+            </svg>
+            <input type="time" style="width:100%;padding:8px 12px 8px 40px;font-size:14px;background:#12121a;border:1px solid #1e1e2e;border-radius:8px;color:#e4e4e7;outline:none;color-scheme:dark"
+                ${value ? `value="${value}"` : ''} ${step ? `step="${step}"` : ''}>
+        </div>
+    `;
+{{/if}}
+    const input = wrapper.querySelector('input');
+    if (onChange) input.addEventListener('change', (e) => onChange(e.target.value));
+    if (container) container.appendChild(wrapper);
+    return wrapper;
+}

@@ -1,0 +1,59 @@
+export function createBadge(container, opts = {}) {
+    const { text = 'Badge', variant = 'default', size = 'md', dot = false, removable = false, onRemove } = opts;
+    const badge = document.createElement('span');
+{{#if (eq css_framework "tailwind")}}
+    const base = 'inline-flex items-center font-medium rounded-full';
+    const sizes = { sm: 'px-2 py-0.5 text-xs gap-1', md: 'px-2.5 py-0.5 text-xs gap-1.5', lg: 'px-3 py-1 text-sm gap-1.5' };
+    const variants = {
+        default: 'bg-[#1e1e2e] text-[#e4e4e7]',
+        primary: 'bg-[#6c63ff]/20 text-[#6c63ff]',
+        success: 'bg-emerald-500/20 text-emerald-400',
+        warning: 'bg-amber-500/20 text-amber-400',
+        danger: 'bg-red-500/20 text-red-400',
+        info: 'bg-sky-500/20 text-sky-400'
+    };
+    badge.className = `${base} ${sizes[size] || sizes.md} ${variants[variant] || variants.default}`;
+    if (dot) {
+        const d = document.createElement('span');
+        const dotColors = { default: 'bg-[#71717a]', primary: 'bg-[#6c63ff]', success: 'bg-emerald-400', warning: 'bg-amber-400', danger: 'bg-red-400', info: 'bg-sky-400' };
+        d.className = `w-1.5 h-1.5 rounded-full ${dotColors[variant] || dotColors.default}`;
+        badge.appendChild(d);
+    }
+    badge.appendChild(document.createTextNode(text));
+    if (removable) {
+        const btn = document.createElement('button');
+        btn.className = 'ml-0.5 hover:opacity-70 transition-opacity';
+        btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+        btn.onclick = () => { badge.remove(); if (onRemove) onRemove(); };
+        badge.appendChild(btn);
+    }
+{{else}}
+    const variantColors = {
+        default: { bg: '#1e1e2e', color: '#e4e4e7' },
+        primary: { bg: 'rgba(108,99,255,.2)', color: '#6c63ff' },
+        success: { bg: 'rgba(16,185,129,.2)', color: '#34d399' },
+        warning: { bg: 'rgba(245,158,11,.2)', color: '#fbbf24' },
+        danger: { bg: 'rgba(239,68,68,.2)', color: '#f87171' },
+        info: { bg: 'rgba(14,165,233,.2)', color: '#38bdf8' }
+    };
+    const vs = variantColors[variant] || variantColors.default;
+    const pad = { sm: '0.125rem 0.5rem', md: '0.125rem 0.625rem', lg: '0.25rem 0.75rem' };
+    const fs = { sm: '0.65rem', md: '0.75rem', lg: '0.875rem' };
+    Object.assign(badge.style, { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', padding: pad[size] || pad.md, fontSize: fs[size] || fs.md, fontWeight: '500', borderRadius: '999px', background: vs.bg, color: vs.color });
+    if (dot) {
+        const d = document.createElement('span');
+        Object.assign(d.style, { width: '0.375rem', height: '0.375rem', borderRadius: '50%', background: vs.color });
+        badge.appendChild(d);
+    }
+    badge.appendChild(document.createTextNode(text));
+    if (removable) {
+        const btn = document.createElement('button');
+        Object.assign(btn.style, { background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '0', marginLeft: '0.125rem' });
+        btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+        btn.onclick = () => { badge.remove(); if (onRemove) onRemove(); };
+        badge.appendChild(btn);
+    }
+{{/if}}
+    if (container) container.appendChild(badge);
+    return badge;
+}

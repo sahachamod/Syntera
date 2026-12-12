@@ -3,161 +3,427 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Syntara</title>
+    <title>Syntara Framework</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
         *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
         :root{
-            --bg:#0a0a0f;--surface:#12121a;--border:#1e1e2e;
-            --text:#e4e4e7;--muted:#71717a;--accent:#6c63ff;
-            --accent-glow:rgba(108,99,255,.15);
+            --bg:#09090b;--surface:#111113;--surface-2:#18181b;--border:#27272a;
+            --text:#fafafa;--text-secondary:#a1a1aa;--text-muted:#71717a;
+            --primary:#6366f1;--primary-light:#818cf8;--primary-dark:#4f46e5;
+            --primary-glow:rgba(99,102,241,.12);
+            --green:#22c55e;--red:#ef4444;--amber:#f59e0b;
+            --radius:12px;
         }
+        html{scroll-behavior:smooth}
         body{
-            font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+            font-family:'Inter',system-ui,-apple-system,sans-serif;
             background:var(--bg);color:var(--text);min-height:100vh;
-            display:flex;flex-direction:column;align-items:center;justify-content:center;
-            padding:2rem;
+            -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+            overflow-x:hidden;
         }
-        .container{max-width:960px;width:100%;text-align:center}
-        .logo{margin-bottom:2rem}
-        .logo svg{filter:drop-shadow(0 0 24px rgba(108,99,255,.3))}
-        h1{font-size:2.5rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.5rem}
-        h1 span{color:var(--accent)}
-        .subtitle{color:var(--muted);font-size:1rem;margin-bottom:2.5rem}
-        .version{
-            display:inline-block;background:var(--accent-glow);color:var(--accent);
-            font-size:.75rem;font-weight:600;padding:.25rem .75rem;border-radius:9999px;
-            margin-bottom:2rem;border:1px solid rgba(108,99,255,.2);
+
+        /* ── Navigation ── */
+        nav{
+            position:fixed;top:0;left:0;right:0;z-index:100;
+            background:rgba(9,9,11,.8);backdrop-filter:blur(16px);
+            border-bottom:1px solid var(--border);
         }
-        .cards{
-            display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
-            gap:1rem;margin:2rem 0;text-align:left;
+        .nav-inner{
+            max-width:1200px;margin:0 auto;padding:0 2rem;
+            display:flex;align-items:center;justify-content:space-between;height:64px;
         }
-        .card{
-            background:var(--surface);border:1px solid var(--border);border-radius:12px;
-            padding:1.5rem;transition:border-color .2s,transform .2s;
+        .nav-brand{display:flex;align-items:center;gap:.75rem;text-decoration:none;color:var(--text)}
+        .nav-brand svg{width:32px;height:32px}
+        .nav-brand span{font-weight:700;font-size:1.125rem;letter-spacing:-.01em}
+        .nav-links{display:flex;align-items:center;gap:1.5rem}
+        .nav-links a{
+            color:var(--text-secondary);font-size:.875rem;font-weight:500;
+            text-decoration:none;transition:color .2s;
         }
-        .card:hover{border-color:var(--accent);transform:translateY(-2px)}
-        .card h3{font-size:.875rem;font-weight:700;margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
-        .card p{font-size:.8rem;color:var(--muted);line-height:1.5}
-        .card .icon{
-            width:28px;height:28px;border-radius:8px;display:flex;
-            align-items:center;justify-content:center;flex-shrink:0;
-            font-size:.875rem;
+        .nav-links a:hover{color:var(--text)}
+        .nav-status{
+            display:inline-flex;align-items:center;gap:.375rem;
+            font-size:.75rem;font-weight:500;padding:.25rem .75rem;border-radius:9999px;
+            background:rgba(34,197,94,.08);color:var(--green);border:1px solid rgba(34,197,94,.15);
         }
-        .ic-shield{background:rgba(34,197,94,.1);color:#22c55e}
-        .ic-db{background:rgba(59,130,246,.1);color:#3b82f6}
-        .ic-cli{background:rgba(249,115,22,.1);color:#f97316}
-        .ic-bolt{background:rgba(168,85,247,.1);color:#a855f7}
-        .links{display:flex;justify-content:center;gap:1.5rem;flex-wrap:wrap;margin:2rem 0}
-        .links a{
-            color:var(--muted);font-size:.8rem;text-decoration:none;
-            transition:color .2s;display:flex;align-items:center;gap:.35rem;
+        .nav-status .dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s ease-in-out infinite}
+        .nav-status.err{color:var(--red);background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.15)}
+        .nav-status.err .dot{background:var(--red)}
+
+        /* ── Hero ── */
+        .hero{
+            padding:10rem 2rem 6rem;text-align:center;position:relative;
         }
-        .links a:hover{color:var(--accent)}
-        .links a svg{width:14px;height:14px;opacity:.6}
-        .health{margin:1.5rem 0}
-        .health-badge{
-            display:inline-flex;align-items:center;gap:.4rem;
-            font-size:.75rem;padding:.3rem .75rem;border-radius:9999px;
-            border:1px solid rgba(34,197,94,.2);color:#22c55e;
-            background:rgba(34,197,94,.06);
+        .hero::before{
+            content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);
+            width:800px;height:500px;
+            background:radial-gradient(ellipse at center,rgba(99,102,241,.08) 0%,transparent 70%);
+            pointer-events:none;
         }
-        .health-badge.err{color:#ef4444;border-color:rgba(239,68,68,.2);background:rgba(239,68,68,.06)}
-        .health-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 2s infinite}
+        .hero-badge{
+            display:inline-flex;align-items:center;gap:.5rem;
+            font-size:.8rem;font-weight:600;padding:.375rem 1rem;border-radius:9999px;
+            background:var(--primary-glow);color:var(--primary-light);
+            border:1px solid rgba(99,102,241,.2);margin-bottom:2rem;
+        }
+        .hero-badge svg{width:14px;height:14px}
+        .hero h1{
+            font-size:clamp(2.5rem,5vw,4rem);font-weight:800;
+            letter-spacing:-.03em;line-height:1.1;margin-bottom:1.25rem;
+        }
+        .hero h1 .gradient{
+            background:linear-gradient(135deg,var(--primary-light),#c084fc,var(--primary));
+            -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+            background-clip:text;
+        }
+        .hero p{
+            color:var(--text-secondary);font-size:1.125rem;line-height:1.7;
+            max-width:640px;margin:0 auto 2.5rem;
+        }
+        .hero-actions{display:flex;align-items:center;justify-content:center;gap:1rem;flex-wrap:wrap}
+        .btn{
+            display:inline-flex;align-items:center;gap:.5rem;
+            font-size:.875rem;font-weight:600;padding:.75rem 1.5rem;border-radius:10px;
+            text-decoration:none;transition:all .2s;border:none;cursor:pointer;
+            font-family:inherit;
+        }
+        .btn-primary{
+            background:var(--primary);color:#fff;
+            box-shadow:0 1px 2px rgba(0,0,0,.3),0 0 0 1px rgba(99,102,241,.3);
+        }
+        .btn-primary:hover{background:var(--primary-dark);transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+        .btn-secondary{
+            background:var(--surface-2);color:var(--text);
+            box-shadow:0 1px 2px rgba(0,0,0,.2),0 0 0 1px var(--border);
+        }
+        .btn-secondary:hover{background:var(--border);transform:translateY(-1px)}
+        .btn svg{width:16px;height:16px}
+
+        /* ── Stats ── */
+        .stats{
+            max-width:1200px;margin:-1rem auto 0;padding:0 2rem;
+            display:grid;grid-template-columns:repeat(4,1fr);gap:1px;
+            background:var(--border);border-radius:var(--radius);overflow:hidden;
+        }
+        .stat{background:var(--surface);padding:1.5rem 2rem;text-align:center}
+        .stat-value{font-size:1.5rem;font-weight:800;color:var(--text);letter-spacing:-.02em}
+        .stat-value .accent{color:var(--primary-light)}
+        .stat-label{font-size:.75rem;color:var(--text-muted);margin-top:.25rem;font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+
+        /* ── Features ── */
+        .features{max-width:1200px;margin:5rem auto;padding:0 2rem}
+        .section-label{
+            font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;
+            color:var(--primary-light);margin-bottom:.75rem;
+        }
+        .section-title{font-size:2rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.5rem}
+        .section-desc{color:var(--text-secondary);font-size:1rem;line-height:1.6;max-width:520px;margin-bottom:3rem}
+        .feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+        .feature{
+            background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+            padding:1.75rem;transition:border-color .25s,box-shadow .25s;
+        }
+        .feature:hover{border-color:rgba(99,102,241,.3);box-shadow:0 0 0 1px rgba(99,102,241,.1),0 8px 24px rgba(0,0,0,.2)}
+        .feature-icon{
+            width:40px;height:40px;border-radius:10px;display:flex;
+            align-items:center;justify-content:center;margin-bottom:1rem;font-size:1.125rem;
+        }
+        .fi-purple{background:rgba(99,102,241,.1);color:var(--primary-light)}
+        .fi-green{background:rgba(34,197,94,.1);color:var(--green)}
+        .fi-amber{background:rgba(245,158,11,.1);color:var(--amber)}
+        .fi-blue{background:rgba(59,130,246,.1);color:#3b82f6}
+        .fi-pink{background:rgba(236,72,153,.1);color:#ec4899}
+        .fi-cyan{background:rgba(6,182,212,.1);color:#06b6d4}
+        .feature h3{font-size:.9375rem;font-weight:700;margin-bottom:.5rem}
+        .feature p{font-size:.8125rem;color:var(--text-muted);line-height:1.6}
+
+        /* ── Code block ── */
+        .quickstart{max-width:1200px;margin:5rem auto;padding:0 2rem}
+        .code-window{
+            background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+            overflow:hidden;max-width:720px;
+        }
+        .code-header{
+            display:flex;align-items:center;justify-content:space-between;
+            padding:.75rem 1.25rem;border-bottom:1px solid var(--border);
+        }
+        .code-dots{display:flex;gap:.5rem}
+        .code-dots span{width:10px;height:10px;border-radius:50%;background:var(--border)}
+        .code-title{font-size:.75rem;color:var(--text-muted);font-weight:500}
+        .code-copy{
+            background:transparent;border:1px solid var(--border);color:var(--text-muted);
+            font-size:.7rem;padding:.25rem .625rem;border-radius:6px;cursor:pointer;
+            font-family:inherit;font-weight:500;transition:all .2s;
+        }
+        .code-copy:hover{color:var(--text);border-color:var(--text-muted)}
+        .code-body{padding:1.25rem 1.5rem;overflow-x:auto}
+        .code-body pre{
+            font-family:'JetBrains Mono',monospace;font-size:.8125rem;line-height:1.8;
+            color:var(--text-secondary);
+        }
+        .code-body .cmd{color:var(--primary-light)}
+        .code-body .flag{color:var(--amber)}
+        .code-body .cmt{color:var(--text-muted);font-style:italic}
+        .code-body .str{color:var(--green)}
+
+        /* ── Architecture ── */
+        .arch{max-width:1200px;margin:5rem auto;padding:0 2rem}
+        .arch-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}
+        .arch-card{
+            background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+            padding:2rem;display:flex;gap:1.25rem;align-items:flex-start;
+            transition:border-color .25s;
+        }
+        .arch-card:hover{border-color:rgba(99,102,241,.3)}
+        .arch-num{
+            font-size:.75rem;font-weight:800;color:var(--primary-light);
+            background:var(--primary-glow);width:32px;height:32px;border-radius:8px;
+            display:flex;align-items:center;justify-content:center;flex-shrink:0;
+        }
+        .arch-card h3{font-size:.9375rem;font-weight:700;margin-bottom:.375rem}
+        .arch-card p{font-size:.8125rem;color:var(--text-muted);line-height:1.6}
+
+        /* ── Footer ── */
+        footer{
+            border-top:1px solid var(--border);margin-top:5rem;
+            padding:2.5rem 2rem;text-align:center;
+        }
+        .footer-inner{max-width:1200px;margin:0 auto}
+        .footer-links{display:flex;justify-content:center;gap:2rem;margin-bottom:1.25rem;flex-wrap:wrap}
+        .footer-links a{
+            color:var(--text-muted);font-size:.8125rem;text-decoration:none;
+            font-weight:500;transition:color .2s;
+        }
+        .footer-links a:hover{color:var(--text)}
+        .footer-copy{font-size:.75rem;color:var(--text-muted)}
+        .footer-copy a{color:var(--primary-light);text-decoration:none}
+
         @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-        .commands{
-            background:var(--surface);border:1px solid var(--border);border-radius:12px;
-            padding:1.25rem 1.5rem;margin:2rem auto;max-width:480px;text-align:left;
+        @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+        .fade-up{animation:fadeUp .6s ease-out both}
+        .fade-up-d1{animation-delay:.1s}
+        .fade-up-d2{animation-delay:.2s}
+        .fade-up-d3{animation-delay:.3s}
+
+        @media(max-width:900px){
+            .feature-grid{grid-template-columns:repeat(2,1fr)}
+            .arch-grid{grid-template-columns:1fr}
+            .stats{grid-template-columns:repeat(2,1fr)}
         }
-        .commands h4{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.75rem}
-        .cmd{font-family:'JetBrains Mono','Fira Code',monospace;font-size:.75rem;color:var(--muted);padding:.25rem 0;display:flex;justify-content:space-between}
-        .cmd code{color:var(--text)}
-        footer{margin-top:3rem;color:var(--muted);font-size:.7rem}
-        footer a{color:var(--accent);text-decoration:none}
-        @media(max-width:640px){h1{font-size:1.75rem}.cards{grid-template-columns:1fr}}
+        @media(max-width:640px){
+            .hero{padding:8rem 1.5rem 4rem}
+            .feature-grid{grid-template-columns:1fr}
+            .stats{grid-template-columns:1fr}
+            .nav-links .hide-mobile{display:none}
+        }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="logo">
-            <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect width="64" height="64" rx="16" fill="#6C63FF"/>
-                <path d="M18 38L32 20L46 38" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M24 48L32 36L40 48" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+
+<!-- Navigation -->
+<nav>
+    <div class="nav-inner">
+        <a href="/" class="nav-brand">
+            <svg viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="8" fill="#6366F1"/>
+                <path d="M9 20L16 10L23 20" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M12 25L16 19L20 25" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>
             </svg>
-        </div>
-
-        <span class="version">v0.1.0</span>
-        <h1><span>Syntara</span> Framework</h1>
-        <p class="subtitle">Production-grade, security-first full-stack web framework for Rust</p>
-
-        <div class="health" id="health">
-            <span class="health-badge" id="health-badge">
-                <span class="health-dot"></span>
-                Checking...
+            <span>Syntara</span>
+        </a>
+        <div class="nav-links">
+            <a href="#features" class="hide-mobile">Features</a>
+            <a href="#quickstart" class="hide-mobile">Quick Start</a>
+            <a href="https://github.com/sahachamod/Syntera" target="_blank" class="hide-mobile">GitHub</a>
+            <span class="nav-status" id="status">
+                <span class="dot"></span>
+                <span id="status-text">Checking</span>
             </span>
         </div>
-
-        <div class="cards">
-            <div class="card">
-                <h3><span class="icon ic-shield">&#x1f6e1;</span> Post-Quantum Security</h3>
-                <p>ML-KEM-1024 key encapsulation &amp; ML-DSA-87 signatures. Future-proof cryptography out of the box.</p>
-            </div>
-            <div class="card">
-                <h3><span class="icon ic-db">&#x1f4be;</span> Multi-Database ORM</h3>
-                <p>PostgreSQL, MySQL, SQLite, MongoDB, Redis, DynamoDB &mdash; switch with one config change.</p>
-            </div>
-            <div class="card">
-                <h3><span class="icon ic-cli">&#x2318;</span> CLI Tooling</h3>
-                <p>Generate controllers, models, services, migrations, and full CRUD resources in seconds.</p>
-            </div>
-            <div class="card">
-                <h3><span class="icon ic-bolt">&#x26a1;</span> Full Stack</h3>
-                <p>Vite-powered frontend, JWT auth, sessions, CSRF, Docker, Terraform &amp; Ansible built in.</p>
-            </div>
-        </div>
-
-        <div class="links">
-            <a href="https://github.com/sahachamod/Syntera" target="_blank">
-                <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-                GitHub
-            </a>
-            <a href="/health">
-                <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 16A8 8 0 108 0a8 8 0 000 16zm.93-9.412l-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.399l-.244 0 .066-.32L8.33 6.588h.59zM8 5.5a1 1 0 110-2 1 1 0 010 2z"/></svg>
-                Health Check
-            </a>
-            <a href="/api/v1">
-                <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 1A1.5 1.5 0 003 2.5V3H2a1 1 0 00-1 1v8a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1h-1v-.5A1.5 1.5 0 0011.5 1h-7zM11 2.5V3H5v-.5a.5.5 0 01.5-.5h5a.5.5 0 01.5.5zM2 4h12v8H2V4zm2 2a.5.5 0 000 1h3a.5.5 0 000-1H4zm0 2.5a.5.5 0 000 1h5a.5.5 0 000-1H4z"/></svg>
-                API
-            </a>
-        </div>
-
-        <div class="commands">
-            <h4>Get Started</h4>
-            <div class="cmd"><code>syntara generate controller User</code></div>
-            <div class="cmd"><code>syntara generate model User</code></div>
-            <div class="cmd"><code>syntara generate resource Post</code></div>
-            <div class="cmd"><code>syntara generate signin</code></div>
-            <div class="cmd"><code>syntara generate navbar</code></div>
-        </div>
-
-        <footer>
-            Built with <a href="https://github.com/sahachamod/Syntera">Syntara Framework</a> v0.1.0
-        </footer>
     </div>
+</nav>
 
-    <script>
-        fetch('/health')
-            .then(r=>r.json())
-            .then(d=>{
-                const b=document.getElementById('health-badge');
-                b.innerHTML='<span class="health-dot"></span> Server running';
-            })
-            .catch(()=>{
-                const b=document.getElementById('health-badge');
-                b.className='health-badge err';
-                b.innerHTML='<span class="health-dot"></span> Unhealthy';
-            });
-    </script>
+<!-- Hero -->
+<section class="hero">
+    <div class="fade-up">
+        <span class="hero-badge">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a1 1 0 011 1v5.268l4.562-2.634a1 1 0 011 1.732L10 8l4.562 2.634a1 1 0 01-1 1.732L9 9.732V15a1 1 0 11-2 0V9.732l-4.562 2.634a1 1 0 01-1-1.732L6 8 1.438 5.366a1 1 0 011-1.732L7 6.268V1a1 1 0 011-1z"/></svg>
+            v0.1.0 &mdash; Production Ready
+        </span>
+    </div>
+    <h1 class="fade-up fade-up-d1">Build Secure Apps<br><span class="gradient">With Confidence</span></h1>
+    <p class="fade-up fade-up-d2">
+        A production-grade, security-first web framework for Rust.
+        Post-quantum cryptography, multi-database ORM, and full-stack tooling &mdash;
+        everything you need to ship with confidence.
+    </p>
+    <div class="hero-actions fade-up fade-up-d3">
+        <a href="#quickstart" class="btn btn-primary">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M11.251.068a.5.5 0 01.227.58L9.677 6.5H13a.5.5 0 01.364.843l-8 8.5a.5.5 0 01-.842-.49L6.323 9.5H3a.5.5 0 01-.364-.843l8-8.5a.5.5 0 01.615-.09z"/></svg>
+            Get Started
+        </a>
+        <a href="https://github.com/sahachamod/Syntera" target="_blank" class="btn btn-secondary">
+            <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+            Star on GitHub
+        </a>
+    </div>
+</section>
+
+<!-- Stats -->
+<div class="stats fade-up">
+    <div class="stat">
+        <div class="stat-value"><span class="accent">10+</span></div>
+        <div class="stat-label">Database Drivers</div>
+    </div>
+    <div class="stat">
+        <div class="stat-value"><span class="accent">20+</span></div>
+        <div class="stat-label">CSS Frameworks</div>
+    </div>
+    <div class="stat">
+        <div class="stat-value"><span class="accent">PQC</span></div>
+        <div class="stat-label">Quantum Safe</div>
+    </div>
+    <div class="stat">
+        <div class="stat-value"><span class="accent">0</span></div>
+        <div class="stat-label">Compile Warnings</div>
+    </div>
+</div>
+
+<!-- Features -->
+<section class="features" id="features">
+    <div class="section-label">Capabilities</div>
+    <h2 class="section-title">Everything you need</h2>
+    <p class="section-desc">Ship production applications faster with built-in security, tooling, and infrastructure support.</p>
+    <div class="feature-grid">
+        <div class="feature">
+            <div class="feature-icon fi-purple">&#x1f512;</div>
+            <h3>Post-Quantum Cryptography</h3>
+            <p>ML-KEM-1024 key encapsulation and ML-DSA-87 digital signatures. Future-proof your application against quantum threats.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon fi-green">&#x1f4be;</div>
+            <h3>Multi-Database ORM</h3>
+            <p>PostgreSQL, MySQL, SQLite, MongoDB, Redis, DynamoDB, Cassandra, and CouchDB. Switch databases with one config line.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon fi-amber">&#x2318;</div>
+            <h3>Powerful CLI</h3>
+            <p>Generate controllers, models, services, migrations, auth pages, UI components, and full CRUD resources in seconds.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon fi-blue">&#x26a1;</div>
+            <h3>Full-Stack Ready</h3>
+            <p>Vite-powered frontend with 20+ CSS framework options. JWT auth, sessions, CSRF protection out of the box.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon fi-pink">&#x1f6e1;</div>
+            <h3>Security First</h3>
+            <p>Argon2 password hashing, rate limiting, CORS, helmet headers, and input validation. OWASP best practices built in.</p>
+        </div>
+        <div class="feature">
+            <div class="feature-icon fi-cyan">&#x2601;</div>
+            <h3>Cloud Native</h3>
+            <p>Docker, Terraform, Ansible, and Kubernetes manifests generated from your config. Deploy anywhere with confidence.</p>
+        </div>
+    </div>
+</section>
+
+<!-- Quick Start -->
+<section class="quickstart" id="quickstart">
+    <div class="section-label">Quick Start</div>
+    <h2 class="section-title">Up and running in minutes</h2>
+    <p class="section-desc">Install the CLI and create your first project with a single command.</p>
+    <div class="code-window">
+        <div class="code-header">
+            <div class="code-dots"><span></span><span></span><span></span></div>
+            <span class="code-title">Terminal</span>
+            <button class="code-copy" onclick="this.textContent='Copied!';setTimeout(()=>this.textContent='Copy',1500)">Copy</button>
+        </div>
+        <div class="code-body">
+<pre><span class="cmt"># Install Syntara CLI</span>
+<span class="cmd">cargo</span> install syntara-cli
+
+<span class="cmt"># Create a new project</span>
+<span class="cmd">syntara</span> new my-app <span class="flag">--defaults</span>
+<span class="cmd">cd</span> my-app
+
+<span class="cmt"># Generate components</span>
+<span class="cmd">syntara</span> generate resource <span class="str">Post</span>
+<span class="cmd">syntara</span> generate signin
+<span class="cmd">syntara</span> generate navbar
+<span class="cmd">syntara</span> generate button
+
+<span class="cmt"># Start development server</span>
+<span class="cmd">syntara</span> serve</pre>
+        </div>
+    </div>
+</section>
+
+<!-- Architecture -->
+<section class="arch">
+    <div class="section-label">Architecture</div>
+    <h2 class="section-title">Designed for scale</h2>
+    <p class="section-desc">A modular, Laravel-inspired architecture that keeps your Rust application clean and maintainable.</p>
+    <div class="arch-grid">
+        <div class="arch-card">
+            <div class="arch-num">01</div>
+            <div>
+                <h3>MVC Structure</h3>
+                <p>Controllers, models, services, and middleware organized in a familiar Laravel-style layout adapted for Rust.</p>
+            </div>
+        </div>
+        <div class="arch-card">
+            <div class="arch-num">02</div>
+            <div>
+                <h3>Axum Powered</h3>
+                <p>Built on Axum and Tokio for async-first, high-performance HTTP handling with zero-cost abstractions.</p>
+            </div>
+        </div>
+        <div class="arch-card">
+            <div class="arch-num">03</div>
+            <div>
+                <h3>Code Generation</h3>
+                <p>40+ CLI generators for backend logic, frontend components, database migrations, and infrastructure configs.</p>
+            </div>
+        </div>
+        <div class="arch-card">
+            <div class="arch-num">04</div>
+            <div>
+                <h3>Zero Config Deploy</h3>
+                <p>Generate production-ready Docker, Terraform, and Ansible configs from your syntara.toml with one command.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Footer -->
+<footer>
+    <div class="footer-inner">
+        <div class="footer-links">
+            <a href="https://github.com/sahachamod/Syntera" target="_blank">GitHub</a>
+            <a href="/health">Health Check</a>
+            <a href="/api/v1">API Reference</a>
+        </div>
+        <p class="footer-copy">
+            Built with <a href="https://github.com/sahachamod/Syntera" target="_blank">Syntara Framework</a> &mdash; Production-grade Rust
+        </p>
+    </div>
+</footer>
+
+<script>
+    fetch('/health')
+        .then(r => r.json())
+        .then(() => {
+            document.getElementById('status-text').textContent = 'Operational';
+        })
+        .catch(() => {
+            const s = document.getElementById('status');
+            s.className = 'nav-status err';
+            document.getElementById('status-text').textContent = 'Offline';
+        });
+</script>
 </body>
 </html>

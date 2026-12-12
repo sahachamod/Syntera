@@ -1,0 +1,46 @@
+export function createSearchInput(container, opts = {}) {
+    const { placeholder = 'Search...', onSearch, debounce = 300 } = opts;
+    const wrapper = document.createElement('div');
+{{#if (eq css_framework "tailwind")}}
+    wrapper.className = 'relative w-full';
+    wrapper.innerHTML = `
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="search" placeholder="${placeholder}" class="w-full pl-10 pr-10 py-2 text-sm bg-[#12121a] border border-[#1e1e2e] rounded-lg text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-[#6c63ff] focus:ring-1 focus:ring-[#6c63ff]">
+        <button class="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-600 hover:text-zinc-400 hidden" data-clear>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    `;
+{{else}}
+    wrapper.style.cssText = 'position:relative;width:100%';
+    wrapper.innerHTML = `
+        <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#71717a;pointer-events:none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="search" placeholder="${placeholder}" style="width:100%;padding:8px 40px 8px 40px;font-size:14px;background:#12121a;border:1px solid #1e1e2e;border-radius:8px;color:#e4e4e7;outline:none">
+        <button style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#52525b;cursor:pointer;display:none;padding:0" data-clear>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    `;
+{{/if}}
+
+    const input = wrapper.querySelector('input');
+    const clearBtn = wrapper.querySelector('[data-clear]');
+    let timer;
+
+    input.addEventListener('input', () => {
+        clearBtn.style.display = input.value ? 'block' : 'none';
+        clearTimeout(timer);
+        if (onSearch) timer = setTimeout(() => onSearch(input.value), debounce);
+    });
+    clearBtn.addEventListener('click', () => {
+        input.value = '';
+        clearBtn.style.display = 'none';
+        if (onSearch) onSearch('');
+        input.focus();
+    });
+
+    if (container) container.appendChild(wrapper);
+    return wrapper;
+}

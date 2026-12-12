@@ -1,0 +1,32 @@
+export function createDatePicker(container, opts = {}) {
+    const { label, value = '', min, max, onChange } = opts;
+    const wrapper = document.createElement('div');
+{{#if (eq css_framework "tailwind")}}
+    wrapper.className = 'w-full';
+    wrapper.innerHTML = `
+        ${label ? `<label class="block text-sm font-medium text-zinc-300 mb-1">${label}</label>` : ''}
+        <div class="relative">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M4 0a1 1 0 011 1h6a1 1 0 112 0h1a2 2 0 012 2v10a2 2 0 01-2 2H2a2 2 0 01-2-2V3a2 2 0 012-2h1a1 1 0 011-1zm0 5v8h8V5H4z"/>
+            </svg>
+            <input type="date" class="w-full pl-10 pr-3 py-2 text-sm bg-[#12121a] border border-[#1e1e2e] rounded-lg text-zinc-200 focus:outline-none focus:border-[#6c63ff] focus:ring-1 focus:ring-[#6c63ff] [color-scheme:dark]"
+                ${value ? `value="${value}"` : ''} ${min ? `min="${min}"` : ''} ${max ? `max="${max}"` : ''}>
+        </div>
+    `;
+{{else}}
+    wrapper.innerHTML = `
+        ${label ? `<label style="display:block;font-size:14px;font-weight:500;color:#d4d4d8;margin-bottom:4px">${label}</label>` : ''}
+        <div style="position:relative">
+            <svg style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#71717a;pointer-events:none" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M4 0a1 1 0 011 1h6a1 1 0 112 0h1a2 2 0 012 2v10a2 2 0 01-2 2H2a2 2 0 01-2-2V3a2 2 0 012-2h1a1 1 0 011-1zm0 5v8h8V5H4z"/>
+            </svg>
+            <input type="date" style="width:100%;padding:8px 12px 8px 40px;font-size:14px;background:#12121a;border:1px solid #1e1e2e;border-radius:8px;color:#e4e4e7;outline:none;color-scheme:dark"
+                ${value ? `value="${value}"` : ''} ${min ? `min="${min}"` : ''} ${max ? `max="${max}"` : ''}>
+        </div>
+    `;
+{{/if}}
+    const input = wrapper.querySelector('input');
+    if (onChange) input.addEventListener('change', (e) => onChange(e.target.value));
+    if (container) container.appendChild(wrapper);
+    return wrapper;
+}

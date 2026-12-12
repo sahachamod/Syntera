@@ -1,0 +1,63 @@
+export function createCheckbox(container, opts = {}) {
+    const { label, checked = false, onChange, disabled = false } = opts;
+    const wrap = document.createElement('label');
+    const id = `cb-${Math.random().toString(36).slice(2, 8)}`;
+{{#if (eq css_framework "tailwind")}}
+    wrap.className = `inline-flex items-center gap-2.5 cursor-pointer select-none ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`;
+    const box = document.createElement('div');
+    box.className = 'relative w-5 h-5';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.id = id;
+    input.checked = checked;
+    input.disabled = disabled;
+    input.className = 'peer sr-only';
+    const visual = document.createElement('div');
+    visual.className = 'w-5 h-5 rounded border border-[#1e1e2e] bg-[#12121a] transition-all peer-checked:bg-[#6c63ff] peer-checked:border-[#6c63ff] peer-focus:ring-2 peer-focus:ring-[#6c63ff]/30';
+    const check = document.createElement('svg');
+    check.setAttribute('class', 'absolute inset-0 m-auto w-3 h-3 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none');
+    check.innerHTML = '<polyline points="20 6 9 17 4 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+    check.setAttribute('viewBox', '0 0 24 24');
+    box.appendChild(input);
+    box.appendChild(visual);
+    box.appendChild(check);
+    wrap.appendChild(box);
+    if (label) {
+        const lbl = document.createElement('span');
+        lbl.className = 'text-sm text-[#e4e4e7]';
+        lbl.textContent = label;
+        wrap.appendChild(lbl);
+    }
+{{else}}
+    Object.assign(wrap.style, { display: 'inline-flex', alignItems: 'center', gap: '0.625rem', cursor: disabled ? 'not-allowed' : 'pointer', userSelect: 'none', opacity: disabled ? '0.5' : '1' });
+    const box = document.createElement('div');
+    box.style.position = 'relative';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.id = id;
+    input.checked = checked;
+    input.disabled = disabled;
+    Object.assign(input.style, { position: 'absolute', opacity: '0', width: '0', height: '0' });
+    const visual = document.createElement('div');
+    Object.assign(visual.style, { width: '1.25rem', height: '1.25rem', borderRadius: '0.25rem', border: '1px solid #1e1e2e', background: checked ? '#6c63ff' : '#12121a', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 150ms' });
+    visual.innerHTML = checked ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+    input.addEventListener('change', () => {
+        visual.style.background = input.checked ? '#6c63ff' : '#12121a';
+        visual.style.borderColor = input.checked ? '#6c63ff' : '#1e1e2e';
+        visual.innerHTML = input.checked ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+    });
+    box.appendChild(input);
+    box.appendChild(visual);
+    wrap.appendChild(box);
+    if (label) {
+        const lbl = document.createElement('span');
+        Object.assign(lbl.style, { fontSize: '0.875rem', color: '#e4e4e7' });
+        lbl.textContent = label;
+        wrap.appendChild(lbl);
+    }
+{{/if}}
+    input.addEventListener('change', () => { if (onChange) onChange(input.checked); });
+    if (container) container.appendChild(wrap);
+    wrap.input = input;
+    return wrap;
+}

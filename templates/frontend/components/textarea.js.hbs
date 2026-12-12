@@ -1,0 +1,65 @@
+export function createTextarea(container, opts = {}) {
+    const { label, placeholder = '', rows = 4, maxLength, required = false, error, autoResize = false, value = '' } = opts;
+    const wrap = document.createElement('div');
+    const id = `ta-${Math.random().toString(36).slice(2, 8)}`;
+{{#if (eq css_framework "tailwind")}}
+    wrap.className = 'flex flex-col gap-1.5';
+    if (label) {
+        const lbl = document.createElement('label');
+        lbl.htmlFor = id;
+        lbl.className = 'text-sm font-medium text-[#e4e4e7]';
+        lbl.textContent = label + (required ? ' *' : '');
+        wrap.appendChild(lbl);
+    }
+    const ta = document.createElement('textarea');
+    ta.id = id;
+    ta.rows = rows;
+    ta.placeholder = placeholder;
+    ta.required = required;
+    ta.value = value;
+    if (maxLength) ta.maxLength = maxLength;
+    ta.className = `w-full px-3 py-2 text-sm bg-[#12121a] border rounded-lg text-[#e4e4e7] placeholder-[#52525b] resize-y transition-colors focus:outline-none focus:ring-2 focus:ring-[#6c63ff] focus:border-transparent ${error ? 'border-red-500' : 'border-[#1e1e2e]'}`;
+    if (autoResize) { ta.style.resize = 'none'; ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }); }
+    wrap.appendChild(ta);
+    if (maxLength) {
+        const counter = document.createElement('p');
+        counter.className = 'text-xs text-[#71717a] text-right';
+        counter.textContent = `${value.length}/${maxLength}`;
+        ta.addEventListener('input', () => { counter.textContent = `${ta.value.length}/${maxLength}`; });
+        wrap.appendChild(counter);
+    }
+    if (error) { const err = document.createElement('p'); err.className = 'text-xs text-red-400'; err.textContent = error; wrap.appendChild(err); }
+{{else}}
+    wrap.style.cssText = 'display:flex;flex-direction:column;gap:0.375rem';
+    if (label) {
+        const lbl = document.createElement('label');
+        lbl.htmlFor = id;
+        Object.assign(lbl.style, { fontSize: '0.875rem', fontWeight: '500', color: '#e4e4e7' });
+        lbl.textContent = label + (required ? ' *' : '');
+        wrap.appendChild(lbl);
+    }
+    const ta = document.createElement('textarea');
+    ta.id = id; ta.rows = rows; ta.placeholder = placeholder; ta.required = required; ta.value = value;
+    if (maxLength) ta.maxLength = maxLength;
+    Object.assign(ta.style, {
+        width: '100%', padding: '0.5rem 0.75rem', fontSize: '0.875rem', background: '#12121a',
+        border: `1px solid ${error ? '#ef4444' : '#1e1e2e'}`, borderRadius: '0.5rem', color: '#e4e4e7',
+        outline: 'none', fontFamily: 'inherit', resize: autoResize ? 'none' : 'vertical', transition: 'border-color 150ms'
+    });
+    ta.onfocus = () => { ta.style.borderColor = '#6c63ff'; ta.style.boxShadow = '0 0 0 2px rgba(108,99,255,.3)'; };
+    ta.onblur = () => { ta.style.borderColor = error ? '#ef4444' : '#1e1e2e'; ta.style.boxShadow = ''; };
+    if (autoResize) ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; });
+    wrap.appendChild(ta);
+    if (maxLength) {
+        const counter = document.createElement('p');
+        Object.assign(counter.style, { fontSize: '0.75rem', color: '#71717a', textAlign: 'right' });
+        counter.textContent = `${value.length}/${maxLength}`;
+        ta.addEventListener('input', () => { counter.textContent = `${ta.value.length}/${maxLength}`; });
+        wrap.appendChild(counter);
+    }
+    if (error) { const err = document.createElement('p'); Object.assign(err.style, { fontSize: '0.75rem', color: '#f87171' }); err.textContent = error; wrap.appendChild(err); }
+{{/if}}
+    if (container) container.appendChild(wrap);
+    wrap.textarea = ta;
+    return wrap;
+}

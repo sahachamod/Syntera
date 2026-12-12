@@ -1,0 +1,65 @@
+const SIZES = { sm: 32, md: 40, lg: 56 };
+
+export function createAvatar(container, opts = {}) {
+    const { src, alt = '', initials = '', size = 'md', status } = opts;
+    const px = SIZES[size] || SIZES.md;
+    const wrapper = document.createElement('div');
+{{#if (eq css_framework "tailwind")}}
+    wrapper.className = 'relative inline-block';
+{{else}}
+    wrapper.style.cssText = 'position:relative;display:inline-block';
+{{/if}}
+
+    if (src) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = alt;
+{{#if (eq css_framework "tailwind")}}
+        img.className = 'rounded-full object-cover';
+{{else}}
+        img.style.cssText = 'border-radius:50%;object-fit:cover';
+{{/if}}
+        img.style.width = px + 'px';
+        img.style.height = px + 'px';
+        img.onerror = () => {
+            img.remove();
+            wrapper.prepend(makeFallback(initials || alt, px));
+        };
+        wrapper.appendChild(img);
+    } else {
+        wrapper.appendChild(makeFallback(initials || alt, px));
+    }
+
+    if (status) {
+        const dot = document.createElement('span');
+        const colors = { online: '#22c55e', away: '#eab308', busy: '#ef4444', offline: '#71717a' };
+        const dotSize = size === 'sm' ? 8 : size === 'lg' ? 14 : 10;
+{{#if (eq css_framework "tailwind")}}
+        dot.className = 'absolute bottom-0 right-0 rounded-full border-2 border-[#0a0a0f]';
+{{else}}
+        dot.style.cssText = 'position:absolute;bottom:0;right:0;border-radius:50%;border:2px solid #0a0a0f';
+{{/if}}
+        dot.style.width = dotSize + 'px';
+        dot.style.height = dotSize + 'px';
+        dot.style.background = colors[status] || colors.offline;
+        wrapper.appendChild(dot);
+    }
+
+    if (container) container.appendChild(wrapper);
+    return wrapper;
+}
+
+function makeFallback(text, px) {
+    const el = document.createElement('div');
+    const letters = text.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?';
+    el.textContent = letters;
+{{#if (eq css_framework "tailwind")}}
+    el.className = 'flex items-center justify-center rounded-full bg-[#1e1e2e] text-[#6c63ff] font-semibold select-none';
+{{else}}
+    el.style.cssText = 'display:flex;align-items:center;justify-content:center;border-radius:50%;background:#1e1e2e;color:#6c63ff;font-weight:600;user-select:none';
+{{/if}}
+    el.style.width = px + 'px';
+    el.style.height = px + 'px';
+    el.style.fontSize = (px * 0.4) + 'px';
+    return el;
+}

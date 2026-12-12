@@ -142,6 +142,25 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
             let n = name.unwrap_or_else(|| "SignUp".into());
             generate_frontend_page(&engine, "signup", &n)?;
         }
+        GenerateComponent::Button => generate_ui_component(&engine, "button", "createButton")?,
+        GenerateComponent::Input => generate_ui_component(&engine, "input", "createInput")?,
+        GenerateComponent::Textarea => generate_ui_component(&engine, "textarea", "createTextarea")?,
+        GenerateComponent::Select => generate_ui_component(&engine, "select", "createSelect")?,
+        GenerateComponent::Checkbox => generate_ui_component(&engine, "checkbox", "createCheckbox")?,
+        GenerateComponent::Radio => generate_ui_component(&engine, "radio", "createRadioGroup")?,
+        GenerateComponent::Switch => generate_ui_component(&engine, "switch", "createSwitch")?,
+        GenerateComponent::Slider => generate_ui_component(&engine, "slider", "createSlider")?,
+        GenerateComponent::Datepicker => generate_ui_component(&engine, "datepicker", "createDatePicker")?,
+        GenerateComponent::Timepicker => generate_ui_component(&engine, "timepicker", "createTimePicker")?,
+        GenerateComponent::Fileupload => generate_ui_component(&engine, "fileupload", "createFileUpload")?,
+        GenerateComponent::Search => generate_ui_component(&engine, "search", "createSearchInput")?,
+        GenerateComponent::Label => generate_ui_component(&engine, "label", "createLabel")?,
+        GenerateComponent::Tooltip => generate_ui_component(&engine, "tooltip", "createTooltip")?,
+        GenerateComponent::Badge => generate_ui_component(&engine, "badge", "createBadge")?,
+        GenerateComponent::Avatar => generate_ui_component(&engine, "avatar", "createAvatar")?,
+        GenerateComponent::Spinner => generate_ui_component(&engine, "spinner", "createSpinner")?,
+        GenerateComponent::Progress => generate_ui_component(&engine, "progress", "createProgressBar")?,
+        GenerateComponent::Skeleton => generate_ui_component(&engine, "skeleton", "createSkeleton")?,
     }
 
     Ok(())
@@ -258,6 +277,34 @@ fn generate_frontend_component(
     println!("    CSS framework: {}\n", style(&css).dim());
     println!("    {}  Import in your app:", style("→").cyan());
     println!("    import {{ create{} }} from './components/{}.js';", to_pascal_case(name), to_snake_case(name));
+    println!();
+
+    Ok(())
+}
+
+fn generate_ui_component(
+    engine: &TemplateEngine,
+    component: &str,
+    export_fn: &str,
+) -> anyhow::Result<()> {
+    let css = read_css_framework();
+    let data = ComponentData::new(component).with_css(css.clone());
+
+    let js_content = engine.render(&format!("frontend/components/{}.js", component), &data)?;
+    let ui_dir = Path::new("frontend/src/components/ui");
+    fs::create_dir_all(ui_dir)?;
+
+    let js_path = ui_dir.join(format!("{}.js", component));
+    write_file(&js_path, &js_content, component, component)?;
+
+    println!(
+        "\n  {} UI component {} generated!",
+        style("✅").green().bold(),
+        style(component).cyan()
+    );
+    println!("    CSS framework: {}\n", style(&css).dim());
+    println!("    {}  Import:", style("→").cyan());
+    println!("    import {{ {} }} from './components/ui/{}.js';", export_fn, component);
     println!();
 
     Ok(())
