@@ -79,23 +79,16 @@ That single line handles **everything** automatically:
 **Works on:** Linux (x86_64, ARM64), macOS (Intel, Apple Silicon), Windows (Git Bash / WSL)
 
 ```
-  ╔══════════════════════════════════════════════════╗
-  ║  Syntara Framework — Complete Setup              ║
-  ║  Post-quantum secure. 100+ databases.            ║
-  ╚══════════════════════════════════════════════════╝
-
   [1/3] Checking Rust toolchain...
     ok   Rust 1.83.0 already installed
 
   [2/3] Installing Syntara CLI...
-    ok   Syntara CLI v0.2.0 installed (pre-built binary)
+    ok   Syntara CLI v0.2.1 installed (pre-built binary)
 
   [3/3] Verifying installation...
     ok   syntara is available in PATH
 
-  ══════════════════════════════════════════════════
-    Installation complete!
-  ══════════════════════════════════════════════════
+  Installation complete!
 
     syntara new my-app
     cd my-app

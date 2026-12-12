@@ -239,11 +239,7 @@ verify_install() {
 
 main() {
     printf "\n"
-    printf "  ${CYAN}${BOLD}╔══════════════════════════════════════════════════╗${NC}\n"
-    printf "  ${CYAN}${BOLD}║${NC}  ${BOLD}Syntara Framework${NC} — Complete Setup              ${CYAN}${BOLD}║${NC}\n"
-    printf "  ${CYAN}${BOLD}║${NC}  ${DIM}Post-quantum secure. 100+ databases.${NC}            ${CYAN}${BOLD}║${NC}\n"
-    printf "  ${CYAN}${BOLD}║${NC}  ${DIM}Production-ready. Laravel-inspired DX.${NC}          ${CYAN}${BOLD}║${NC}\n"
-    printf "  ${CYAN}${BOLD}╚══════════════════════════════════════════════════╝${NC}\n"
+    printf "  ${CYAN}${BOLD}Syntara Framework Installer${NC}\n"
     printf "\n"
 
     ensure_rust
