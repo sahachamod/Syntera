@@ -43,9 +43,12 @@ pub struct ProjectData {
     pub crypto_kem: String,
     pub crypto_sign: String,
     pub crypto_cipher: String,
-    // App
+    // App & Security
     pub app_key: String,
     pub app_port: u16,
+    pub jwt_secret: String,
+    pub session_secret: String,
+    pub csrf_secret: String,
     // Infrastructure
     pub infra_mode: String,
     pub has_docker: bool,
@@ -144,6 +147,8 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_template_string("project/src/app/http/controllers/health_controller.rs", include_str!("../../../templates/project/src/app/http/controllers/health_controller.rs.hbs"))?;
         hbs.register_template_string("project/src/app/http/middleware/mod.rs", include_str!("../../../templates/project/src/app/http/middleware/mod.rs.hbs"))?;
         hbs.register_template_string("project/src/app/http/middleware/authenticate.rs", include_str!("../../../templates/project/src/app/http/middleware/authenticate.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/middleware/session.rs", include_str!("../../../templates/project/src/app/http/middleware/session.rs.hbs"))?;
+        hbs.register_template_string("project/src/app/http/middleware/csrf.rs", include_str!("../../../templates/project/src/app/http/middleware/csrf.rs.hbs"))?;
         hbs.register_template_string("project/src/app/http/middleware/cors_config.rs", include_str!("../../../templates/project/src/app/http/middleware/cors_config.rs.hbs"))?;
         hbs.register_template_string("project/src/app/http/requests/mod.rs", include_str!("../../../templates/project/src/app/http/requests/mod.rs.hbs"))?;
         hbs.register_template_string("project/src/app/models/mod.rs", include_str!("../../../templates/project/src/app/models/mod.rs.hbs"))?;
@@ -292,6 +297,8 @@ impl<'a> TemplateEngine<'a> {
             ("project/src/app/http/controllers/health_controller.rs", "src/app/http/controllers/health_controller.rs"),
             ("project/src/app/http/middleware/mod.rs", "src/app/http/middleware/mod.rs"),
             ("project/src/app/http/middleware/authenticate.rs", "src/app/http/middleware/authenticate.rs"),
+            ("project/src/app/http/middleware/session.rs", "src/app/http/middleware/session.rs"),
+            ("project/src/app/http/middleware/csrf.rs", "src/app/http/middleware/csrf.rs"),
             ("project/src/app/http/middleware/cors_config.rs", "src/app/http/middleware/cors_config.rs"),
             ("project/src/app/http/requests/mod.rs", "src/app/http/requests/mod.rs"),
             ("project/src/app/models/mod.rs", "src/app/models/mod.rs"),

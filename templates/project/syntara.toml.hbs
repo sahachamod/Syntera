@@ -36,9 +36,16 @@ cipher = "{{crypto_cipher}}"
 key_rotation_days = 90
 
 [auth]
-jwt_secret_env = "APP_KEY"
+jwt_secret_env = "JWT_SECRET"
 jwt_expiry = 3600
-refresh_expiry = 604800
+jwt_refresh_expiry = 604800
+password_hasher = "argon2"
+
+[security]
+csrf_enabled = true
+csrf_secret_env = "CSRF_SECRET"
+csrf_token_expiry = 3600
+session_secret_env = "SESSION_SECRET"
 
 [cors]
 allowed_origins = ["*"]
@@ -64,6 +71,8 @@ port = 587
 driver = "cookie"
 lifetime = 120
 secure = true
+http_only = true
+same_site = "lax"
 
 {{#if has_k8s}}
 [kubernetes]

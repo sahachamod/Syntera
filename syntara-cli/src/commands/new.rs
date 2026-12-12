@@ -523,9 +523,12 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     }
     pb.inc(1);
 
-    // ── Step 2: Generate application key ──
-    pb.set_message("Generating application key...");
+    // ── Step 2: Generate security keys ──
+    pb.set_message("Generating security keys...");
     let app_key = generate_app_key();
+    let jwt_secret = generate_secret(64);
+    let session_secret = generate_secret(48);
+    let csrf_secret = generate_secret(32);
     pb.inc(1);
 
     let data = ProjectData {
@@ -549,6 +552,9 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         css_npm_deps: css_npm_deps.clone(),
         css_npm_dev_deps: css_npm_dev_deps.clone(),
         app_port: 3000,
+        jwt_secret,
+        session_secret,
+        csrf_secret,
     };
 
     // ── Step 3: Initialize template engine ──
@@ -780,6 +786,13 @@ fn generate_app_key() -> String {
     let mut rng = rand::thread_rng();
     let key: Vec<u8> = (0..32).map(|_| rng.gen::<u8>()).collect();
     format!("syntara:{}", base64_encode(&key))
+}
+
+fn generate_secret(bytes: usize) -> String {
+    use rand::Rng;
+    let mut rng = rand::thread_rng();
+    let key: Vec<u8> = (0..bytes).map(|_| rng.gen::<u8>()).collect();
+    base64_encode(&key)
 }
 
 fn base64_encode(data: &[u8]) -> String {

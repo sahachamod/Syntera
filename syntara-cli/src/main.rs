@@ -292,6 +292,40 @@ pub enum KeyAction {
     },
     /// Rotate the application key
     Rotate,
+    /// Generate a JWT secret key
+    Jwt {
+        /// Only display the key, don't write to .env
+        #[arg(long)]
+        show: bool,
+        /// Overwrite existing key without confirmation
+        #[arg(long)]
+        force: bool,
+    },
+    /// Generate a session secret key
+    Session {
+        /// Only display the key, don't write to .env
+        #[arg(long)]
+        show: bool,
+        /// Overwrite existing key without confirmation
+        #[arg(long)]
+        force: bool,
+    },
+    /// Generate a CSRF secret key
+    Csrf {
+        /// Only display the key, don't write to .env
+        #[arg(long)]
+        show: bool,
+        /// Overwrite existing key without confirmation
+        #[arg(long)]
+        force: bool,
+    },
+    /// Generate all security keys (app + JWT + session + CSRF)
+    #[command(alias = "setup")]
+    All {
+        /// Overwrite existing keys without confirmation
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 #[derive(Subcommand)]
