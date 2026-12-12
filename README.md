@@ -60,50 +60,84 @@
 
 ## Installation
 
-### One-liner (Linux / macOS)
+### One command — installs everything
 
 ```bash
 curl -sSf https://raw.githubusercontent.com/sahachamod/Syntera/main/install.sh | sh
 ```
 
-This downloads the latest pre-built binary for your platform and installs it to `/usr/local/bin`.
+That single line handles **everything** automatically:
 
-### Cargo Install (all platforms)
+| Step | What it does |
+|------|-------------|
+| 1 | Detects your OS and architecture |
+| 2 | Installs **Rust** if not already installed (via rustup) |
+| 3 | Downloads the **Syntara CLI** pre-built binary (or builds from source) |
+| 4 | Adds `syntara` to your PATH |
+| 5 | Verifies the installation |
+
+**Works on:** Linux (x86_64, ARM64), macOS (Intel, Apple Silicon), Windows (Git Bash / WSL)
+
+```
+  ╔══════════════════════════════════════════════════╗
+  ║  Syntara Framework — Complete Setup              ║
+  ║  Post-quantum secure. 100+ databases.            ║
+  ╚══════════════════════════════════════════════════╝
+
+  [1/3] Checking Rust toolchain...
+    ok   Rust 1.83.0 already installed
+
+  [2/3] Installing Syntara CLI...
+    ok   Syntara CLI v0.2.0 installed (pre-built binary)
+
+  [3/3] Verifying installation...
+    ok   syntara is available in PATH
+
+  ══════════════════════════════════════════════════
+    Installation complete!
+  ══════════════════════════════════════════════════
+
+    syntara new my-app
+    cd my-app
+    syntara serve
+```
+
+<details>
+<summary><b>Other installation methods</b></summary>
+
+#### Cargo Install (if you already have Rust)
 
 ```bash
 cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli
 ```
 
-### Download Binary (manual)
+#### Download Binary (manual)
 
-Pre-built binaries for every release are available on the [Releases page](https://github.com/sahachamod/Syntera/releases):
+Pre-built binaries for every release on the [Releases page](https://github.com/sahachamod/Syntera/releases):
 
 | Platform | Binary |
 |----------|--------|
 | Linux x86_64 | `syntara-x86_64-unknown-linux-gnu.tar.gz` |
 | Linux x86_64 (static) | `syntara-x86_64-unknown-linux-musl.tar.gz` |
 | Linux ARM64 | `syntara-aarch64-unknown-linux-gnu.tar.gz` |
-| macOS x86_64 (Intel) | `syntara-x86_64-apple-darwin.tar.gz` |
-| macOS ARM64 (Apple Silicon) | `syntara-aarch64-apple-darwin.tar.gz` |
+| macOS Intel | `syntara-x86_64-apple-darwin.tar.gz` |
+| macOS Apple Silicon | `syntara-aarch64-apple-darwin.tar.gz` |
 | Windows x86_64 | `syntara-x86_64-pc-windows-msvc.zip` |
 
 ```bash
-# Example: download, extract, and move to PATH
 tar xzf syntara-x86_64-unknown-linux-gnu.tar.gz
 sudo mv syntara /usr/local/bin/
 ```
 
-### Windows (PowerShell)
+#### Windows (PowerShell)
 
 ```powershell
-# Option 1: Cargo
 cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli
-
-# Option 2: Download from Releases
-# Download syntara-x86_64-pc-windows-msvc.zip, extract, add to PATH
 ```
 
-### Verify installation
+</details>
+
+### Verify
 
 ```bash
 syntara --version
