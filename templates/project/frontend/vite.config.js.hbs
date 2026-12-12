@@ -1,7 +1,27 @@
 import { defineConfig } from 'vite';
+{{#if (eq css_framework "tailwind")}}
+import tailwindcss from '@tailwindcss/vite';
+{{/if}}
+{{#if (eq css_framework "unocss")}}
+import UnoCSS from 'unocss/vite';
+{{/if}}
+{{#if (eq css_framework "windicss")}}
+import WindiCSS from 'vite-plugin-windicss';
+{{/if}}
 
 export default defineConfig({
     root: '.',
+    plugins: [
+{{#if (eq css_framework "tailwind")}}
+        tailwindcss(),
+{{/if}}
+{{#if (eq css_framework "unocss")}}
+        UnoCSS(),
+{{/if}}
+{{#if (eq css_framework "windicss")}}
+        WindiCSS(),
+{{/if}}
+    ],
     build: {
         outDir: '../public/assets',
         emptyOutDir: true,

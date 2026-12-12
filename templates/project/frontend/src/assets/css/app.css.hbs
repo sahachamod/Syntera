@@ -1,3 +1,47 @@
+{{#if (eq css_framework "tailwind")}}
+@import "tailwindcss";
+
+/* ── Custom Theme ── */
+@theme {
+    --color-primary: #6C63FF;
+    --color-bg: #0F0F1A;
+    --color-bg-card: #1A1A2E;
+    --color-text: #E4E4E7;
+    --color-text-muted: #A1A1AA;
+    --color-border: #27273A;
+}
+{{else if (eq css_framework "bootstrap")}}
+@import "bootstrap/scss/bootstrap";
+
+/* ── Custom Overrides ── */
+:root {
+    --bs-primary: #6C63FF;
+}
+{{else if (eq css_framework "bulma")}}
+@import "bulma/css/bulma.css";
+{{else if (eq css_framework "foundation")}}
+@import "foundation-sites/dist/css/foundation.css";
+{{else if (eq css_framework "semantic-ui")}}
+@import "fomantic-ui-css/semantic.css";
+{{else if (eq css_framework "uikit")}}
+@import "uikit/dist/css/uikit.css";
+{{else if (eq css_framework "primer")}}
+@import "@primer/css/index.scss";
+{{else if (eq css_framework "pico")}}
+@import "@picocss/pico";
+{{else if (eq css_framework "open-props")}}
+@import "open-props/style";
+@import "open-props/normalize";
+{{else if (eq css_framework "water")}}
+@import "water.css/out/water.css";
+{{else if (eq css_framework "simple")}}
+@import "simpledotcss/simple.css";
+{{else if (eq css_framework "tachyons")}}
+@import "tachyons/css/tachyons.css";
+{{else if (eq css_framework "unocss")}}
+@import "uno.css";
+{{else}}
+/* ── {{project_name}} Styles ── */
 :root {
     --primary: #6C63FF;
     --bg: #0F0F1A;
@@ -32,3 +76,4 @@ body {
 main { padding: 3rem 0; }
 main h1 { font-size: 2rem; margin-bottom: 1rem; }
 main p { color: var(--text-muted); }
+{{/if}}

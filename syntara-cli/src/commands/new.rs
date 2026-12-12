@@ -374,6 +374,80 @@ fn select_infra() -> anyhow::Result<(String, bool, bool, bool, bool)> {
 }
 
 // ═══════════════════════════════════════════════════════════════
+//  CSS / UI FRAMEWORK DEFINITIONS
+// ═══════════════════════════════════════════════════════════════
+
+struct CssOption {
+    label: &'static str,
+    key: &'static str,
+    npm_deps: &'static str,
+    npm_dev_deps: &'static str,
+    category: &'static str,
+}
+
+const CSS_OPTIONS: &[CssOption] = &[
+    // ── Utility-First ──
+    CssOption { label: "Tailwind CSS [Recommended]", key: "tailwind", npm_deps: "", npm_dev_deps: "tailwindcss @tailwindcss/vite", category: "Utility-First" },
+    CssOption { label: "UnoCSS", key: "unocss", npm_deps: "", npm_dev_deps: "unocss", category: "Utility-First" },
+    CssOption { label: "Windi CSS", key: "windicss", npm_deps: "", npm_dev_deps: "windicss vite-plugin-windicss", category: "Utility-First" },
+    CssOption { label: "Tachyons", key: "tachyons", npm_deps: "tachyons", npm_dev_deps: "", category: "Utility-First" },
+    // ── Component Frameworks ──
+    CssOption { label: "Bootstrap 5", key: "bootstrap", npm_deps: "bootstrap @popperjs/core", npm_dev_deps: "sass", category: "Component Frameworks" },
+    CssOption { label: "Bulma", key: "bulma", npm_deps: "bulma", npm_dev_deps: "sass", category: "Component Frameworks" },
+    CssOption { label: "Foundation", key: "foundation", npm_deps: "foundation-sites", npm_dev_deps: "sass", category: "Component Frameworks" },
+    CssOption { label: "Semantic UI", key: "semantic-ui", npm_deps: "fomantic-ui-css", npm_dev_deps: "", category: "Component Frameworks" },
+    CssOption { label: "UIkit", key: "uikit", npm_deps: "uikit", npm_dev_deps: "", category: "Component Frameworks" },
+    CssOption { label: "Primer CSS (GitHub)", key: "primer", npm_deps: "@primer/css", npm_dev_deps: "", category: "Component Frameworks" },
+    // ── Modern / Minimal ──
+    CssOption { label: "Pico CSS", key: "pico", npm_deps: "@picocss/pico", npm_dev_deps: "", category: "Modern / Minimal" },
+    CssOption { label: "Open Props", key: "open-props", npm_deps: "open-props", npm_dev_deps: "postcss postcss-jit-props", category: "Modern / Minimal" },
+    CssOption { label: "Water.css", key: "water", npm_deps: "water.css", npm_dev_deps: "", category: "Modern / Minimal" },
+    CssOption { label: "MVP.css", key: "mvp", npm_deps: "", npm_dev_deps: "", category: "Modern / Minimal" },
+    CssOption { label: "Simple.css", key: "simple", npm_deps: "simpledotcss", npm_dev_deps: "", category: "Modern / Minimal" },
+    // ── CSS-in-JS / Preprocessors ──
+    CssOption { label: "Sass / SCSS", key: "sass", npm_deps: "", npm_dev_deps: "sass", category: "Preprocessors" },
+    CssOption { label: "Less", key: "less", npm_deps: "", npm_dev_deps: "less", category: "Preprocessors" },
+    CssOption { label: "Stylus", key: "stylus", npm_deps: "", npm_dev_deps: "stylus", category: "Preprocessors" },
+    CssOption { label: "PostCSS (with plugins)", key: "postcss", npm_deps: "", npm_dev_deps: "postcss autoprefixer postcss-nesting", category: "Preprocessors" },
+    // ── None ──
+    CssOption { label: "Plain CSS (no framework)", key: "none", npm_deps: "", npm_dev_deps: "", category: "None" },
+];
+
+fn select_css() -> anyhow::Result<(String, String, String)> {
+    let theme = ColorfulTheme::default();
+    let categories: Vec<&str> = {
+        let mut cats = Vec::new();
+        for opt in CSS_OPTIONS {
+            if !cats.contains(&opt.category) {
+                cats.push(opt.category);
+            }
+        }
+        cats
+    };
+
+    println!("\n  {}  {}\n", style("STYLING").cyan().bold(), style("Select CSS / UI framework").dim());
+
+    let cat_idx = Select::with_theme(&theme)
+        .with_prompt("Select styling category")
+        .items(&categories)
+        .default(0)
+        .interact()?;
+
+    let selected_cat = categories[cat_idx];
+    let filtered: Vec<&CssOption> = CSS_OPTIONS.iter().filter(|c| c.category == selected_cat).collect();
+    let labels: Vec<&str> = filtered.iter().map(|c| c.label).collect();
+
+    let css_idx = Select::with_theme(&theme)
+        .with_prompt(format!("Select {} framework", selected_cat))
+        .items(&labels)
+        .default(0)
+        .interact()?;
+
+    let css = filtered[css_idx];
+    Ok((css.key.to_string(), css.npm_deps.to_string(), css.npm_dev_deps.to_string()))
+}
+
+// ═══════════════════════════════════════════════════════════════
 //  MAIN EXECUTE
 // ═══════════════════════════════════════════════════════════════
 
@@ -393,21 +467,25 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     // ── Gather configuration ──
     let (db_type, db_driver, db_port, db_conn_string,
          crypto_mode, crypto_kem, crypto_sign, crypto_cipher,
-         infra_mode, has_docker, has_terraform, has_ansible, has_k8s) = if defaults {
+         infra_mode, has_docker, has_terraform, has_ansible, has_k8s,
+         css_framework, css_npm_deps, css_npm_dev_deps) = if defaults {
         (
             "postgres".into(), "postgres".into(), 5432u16,
             "postgres://{user}:{pass}@{host}:{port}/{db}".into(),
             "pqc-mlkem1024-mldsa87".into(), "ml-kem-1024".into(),
             "ml-dsa-87".into(), "aes-256-gcm".into(),
             "fullstack".into(), true, true, true, false,
+            "tailwind".into(), String::new(), "tailwindcss @tailwindcss/vite".into(),
         )
     } else {
         let (db_type, db_driver, db_port, db_conn_string) = select_database()?;
         let (crypto_mode, crypto_kem, crypto_sign, crypto_cipher) = select_crypto()?;
         let (infra_mode, has_docker, has_terraform, has_ansible, has_k8s) = select_infra()?;
+        let (css_framework, css_npm_deps, css_npm_dev_deps) = select_css()?;
         (db_type, db_driver, db_port, db_conn_string,
          crypto_mode, crypto_kem, crypto_sign, crypto_cipher,
-         infra_mode, has_docker, has_terraform, has_ansible, has_k8s)
+         infra_mode, has_docker, has_terraform, has_ansible, has_k8s,
+         css_framework, css_npm_deps, css_npm_dev_deps)
     };
 
     let total_steps: u64 = 12
@@ -467,6 +545,9 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         has_terraform,
         has_ansible,
         has_k8s,
+        css_framework: css_framework.clone(),
+        css_npm_deps: css_npm_deps.clone(),
+        css_npm_dev_deps: css_npm_dev_deps.clone(),
         app_port: 3000,
     };
 
@@ -654,6 +735,7 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     println!("       Cipher:       {}", style(&crypto_cipher).dim());
     println!("     Infrastructure: {}", style(&infra_mode).cyan());
     if has_k8s { println!("       Kubernetes:   {}", style("enabled").green()); }
+    println!("     CSS Framework:  {}", style(&css_framework).cyan());
     println!();
 
     println!("  {}  Project Structure:", style("📁").cyan());

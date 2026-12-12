@@ -52,6 +52,10 @@ pub struct ProjectData {
     pub has_terraform: bool,
     pub has_ansible: bool,
     pub has_k8s: bool,
+    // CSS / UI Framework
+    pub css_framework: String,
+    pub css_npm_deps: String,
+    pub css_npm_dev_deps: String,
 }
 
 #[derive(Serialize)]

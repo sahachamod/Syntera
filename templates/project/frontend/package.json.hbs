@@ -10,10 +10,38 @@
         "lint": "eslint . --ext .js,.jsx,.ts,.tsx"
     },
     "dependencies": {
-        "axios": "^1.7.0"
+        "axios": "^1.7.0"{{#if (eq css_framework "bootstrap")}},
+        "bootstrap": "^5.3.0",
+        "@popperjs/core": "^2.11.0"{{/if}}{{#if (eq css_framework "bulma")}},
+        "bulma": "^1.0.0"{{/if}}{{#if (eq css_framework "foundation")}},
+        "foundation-sites": "^6.8.0"{{/if}}{{#if (eq css_framework "semantic-ui")}},
+        "fomantic-ui-css": "^2.9.0"{{/if}}{{#if (eq css_framework "uikit")}},
+        "uikit": "^3.18.0"{{/if}}{{#if (eq css_framework "primer")}},
+        "@primer/css": "^21.0.0"{{/if}}{{#if (eq css_framework "pico")}},
+        "@picocss/pico": "^2.0.0"{{/if}}{{#if (eq css_framework "open-props")}},
+        "open-props": "^1.7.0"{{/if}}{{#if (eq css_framework "water")}},
+        "water.css": "^2.1.0"{{/if}}{{#if (eq css_framework "simple")}},
+        "simpledotcss": "^2.3.0"{{/if}}{{#if (eq css_framework "tachyons")}},
+        "tachyons": "^4.12.0"{{/if}}
     },
     "devDependencies": {
         "vite": "^6.0.0",
-        "eslint": "^9.0.0"
+        "eslint": "^9.0.0"{{#if (eq css_framework "tailwind")}},
+        "tailwindcss": "^4.0.0",
+        "@tailwindcss/vite": "^4.0.0"{{/if}}{{#if (eq css_framework "unocss")}},
+        "unocss": "^0.65.0"{{/if}}{{#if (eq css_framework "windicss")}},
+        "windicss": "^3.5.0",
+        "vite-plugin-windicss": "^1.9.0"{{/if}}{{#if (eq css_framework "bootstrap")}},
+        "sass": "^1.80.0"{{/if}}{{#if (eq css_framework "bulma")}},
+        "sass": "^1.80.0"{{/if}}{{#if (eq css_framework "foundation")}},
+        "sass": "^1.80.0"{{/if}}{{#if (eq css_framework "sass")}},
+        "sass": "^1.80.0"{{/if}}{{#if (eq css_framework "less")}},
+        "less": "^4.2.0"{{/if}}{{#if (eq css_framework "stylus")}},
+        "stylus": "^0.63.0"{{/if}}{{#if (eq css_framework "postcss")}},
+        "postcss": "^8.4.0",
+        "autoprefixer": "^10.4.0",
+        "postcss-nesting": "^13.0.0"{{/if}}{{#if (eq css_framework "open-props")}},
+        "postcss": "^8.4.0",
+        "postcss-jit-props": "^1.0.0"{{/if}}
     }
 }
