@@ -7,8 +7,6 @@ edition = "2021"
 
 [dependencies]
 syntara-core = { git = "https://github.com/sahachamod/Syntera.git", branch = "main" }
-syntara-crypto = { git = "https://github.com/sahachamod/Syntera.git", branch = "main" }
-syntara-orm = { git = "https://github.com/sahachamod/Syntera.git", branch = "main" }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -23,27 +21,6 @@ hmac = "0.12"
 sha2 = "0.10"
 rand = "0.8"
 base64 = "0.22"
-argon2 = "0.5"
-{{#if (eq db_driver "postgres")}}
-sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres"] }
-{{else if (eq db_driver "mysql")}}
-sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "mysql"] }
-{{else if (eq db_driver "mariadb")}}
-sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "mysql"] }
-{{else if (eq db_driver "sqlite")}}
-sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "sqlite"] }
-{{else if (eq db_driver "mongodb")}}
-mongodb = "3"
-{{else if (eq db_driver "redis")}}
-redis = { version = "0.27", features = ["tokio-comp"] }
-{{else if (eq db_driver "cassandra")}}
-scylla = "0.14"
-{{else if (eq db_driver "dynamodb")}}
-aws-sdk-dynamodb = "1"
-aws-config = "1"
-{{else if (eq db_driver "couchdb")}}
-reqwest = { version = "0.12", features = ["json"] }
-{{/if}}
 
 [profile.release]
 lto = true

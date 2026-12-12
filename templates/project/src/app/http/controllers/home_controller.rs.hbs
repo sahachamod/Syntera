@@ -1,10 +1,5 @@
-use syntara_core::prelude::*;
+use axum::response::Html;
 
-pub async fn index() -> Json<JsonValue> {
-    Json(json!({
-        "name": "{{project_name}}",
-        "version": "0.1.0",
-        "framework": "Syntara",
-        "status": "running"
-    }))
+pub async fn index() -> Html<&'static str> {
+    Html(include_str!("../../../../resources/views/welcome.html"))
 }

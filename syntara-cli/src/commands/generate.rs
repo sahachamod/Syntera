@@ -345,6 +345,37 @@ fn generate_frontend_page(
                 );
             }
         }
+
+        // Add auth dependencies to Cargo.toml
+        let cargo_path = Path::new("Cargo.toml");
+        if cargo_path.exists() {
+            let cargo_content = fs::read_to_string(cargo_path)?;
+            if !cargo_content.contains("argon2") {
+                let db = read_db_driver();
+                let db_dep = match db.as_str() {
+                    "mysql" | "mariadb" => "\nargon2 = \"0.5\"\nsqlx = { version = \"0.8\", features = [\"runtime-tokio-rustls\", \"mysql\"] }",
+                    "sqlite" => "\nargon2 = \"0.5\"\nsqlx = { version = \"0.8\", features = [\"runtime-tokio-rustls\", \"sqlite\"] }",
+                    "mongodb" => "\nargon2 = \"0.5\"\nmongodb = \"3\"",
+                    "redis" => "\nargon2 = \"0.5\"\nredis = { version = \"0.27\", features = [\"tokio-comp\"] }",
+                    "cassandra" => "\nargon2 = \"0.5\"\nscylla = \"0.14\"",
+                    "dynamodb" => "\nargon2 = \"0.5\"\naws-sdk-dynamodb = \"1\"\naws-config = \"1\"",
+                    "couchdb" => "\nargon2 = \"0.5\"\nreqwest = { version = \"0.12\", features = [\"json\"] }",
+                    _ => "\nargon2 = \"0.5\"\nsqlx = { version = \"0.8\", features = [\"runtime-tokio-rustls\", \"postgres\"] }",
+                };
+                if let Some(pos) = cargo_content.find("\n[profile") {
+                    let new_cargo = format!("{}{}{}", &cargo_content[..pos], db_dep, &cargo_content[pos..]);
+                    fs::write(cargo_path, new_cargo)?;
+                } else {
+                    let new_cargo = format!("{}{}\n", cargo_content.trim_end(), db_dep);
+                    fs::write(cargo_path, new_cargo)?;
+                }
+                println!(
+                    "  {} Added auth dependencies to {}",
+                    style("✓").green().bold(),
+                    style("Cargo.toml").cyan()
+                );
+            }
+        }
     }
 
     let fn_name = if template == "signin" { "renderSignIn" } else { "renderSignUp" };

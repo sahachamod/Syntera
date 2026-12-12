@@ -3,39 +3,161 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{project_name}} - Powered by Syntara</title>
-    <link rel="stylesheet" href="/css/app.css">
+    <title>Syntara</title>
+    <style>
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+        :root{
+            --bg:#0a0a0f;--surface:#12121a;--border:#1e1e2e;
+            --text:#e4e4e7;--muted:#71717a;--accent:#6c63ff;
+            --accent-glow:rgba(108,99,255,.15);
+        }
+        body{
+            font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+            background:var(--bg);color:var(--text);min-height:100vh;
+            display:flex;flex-direction:column;align-items:center;justify-content:center;
+            padding:2rem;
+        }
+        .container{max-width:960px;width:100%;text-align:center}
+        .logo{margin-bottom:2rem}
+        .logo svg{filter:drop-shadow(0 0 24px rgba(108,99,255,.3))}
+        h1{font-size:2.5rem;font-weight:800;letter-spacing:-.02em;margin-bottom:.5rem}
+        h1 span{color:var(--accent)}
+        .subtitle{color:var(--muted);font-size:1rem;margin-bottom:2.5rem}
+        .version{
+            display:inline-block;background:var(--accent-glow);color:var(--accent);
+            font-size:.75rem;font-weight:600;padding:.25rem .75rem;border-radius:9999px;
+            margin-bottom:2rem;border:1px solid rgba(108,99,255,.2);
+        }
+        .cards{
+            display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+            gap:1rem;margin:2rem 0;text-align:left;
+        }
+        .card{
+            background:var(--surface);border:1px solid var(--border);border-radius:12px;
+            padding:1.5rem;transition:border-color .2s,transform .2s;
+        }
+        .card:hover{border-color:var(--accent);transform:translateY(-2px)}
+        .card h3{font-size:.875rem;font-weight:700;margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+        .card p{font-size:.8rem;color:var(--muted);line-height:1.5}
+        .card .icon{
+            width:28px;height:28px;border-radius:8px;display:flex;
+            align-items:center;justify-content:center;flex-shrink:0;
+            font-size:.875rem;
+        }
+        .ic-shield{background:rgba(34,197,94,.1);color:#22c55e}
+        .ic-db{background:rgba(59,130,246,.1);color:#3b82f6}
+        .ic-cli{background:rgba(249,115,22,.1);color:#f97316}
+        .ic-bolt{background:rgba(168,85,247,.1);color:#a855f7}
+        .links{display:flex;justify-content:center;gap:1.5rem;flex-wrap:wrap;margin:2rem 0}
+        .links a{
+            color:var(--muted);font-size:.8rem;text-decoration:none;
+            transition:color .2s;display:flex;align-items:center;gap:.35rem;
+        }
+        .links a:hover{color:var(--accent)}
+        .links a svg{width:14px;height:14px;opacity:.6}
+        .health{margin:1.5rem 0}
+        .health-badge{
+            display:inline-flex;align-items:center;gap:.4rem;
+            font-size:.75rem;padding:.3rem .75rem;border-radius:9999px;
+            border:1px solid rgba(34,197,94,.2);color:#22c55e;
+            background:rgba(34,197,94,.06);
+        }
+        .health-badge.err{color:#ef4444;border-color:rgba(239,68,68,.2);background:rgba(239,68,68,.06)}
+        .health-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 2s infinite}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+        .commands{
+            background:var(--surface);border:1px solid var(--border);border-radius:12px;
+            padding:1.25rem 1.5rem;margin:2rem auto;max-width:480px;text-align:left;
+        }
+        .commands h4{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.75rem}
+        .cmd{font-family:'JetBrains Mono','Fira Code',monospace;font-size:.75rem;color:var(--muted);padding:.25rem 0;display:flex;justify-content:space-between}
+        .cmd code{color:var(--text)}
+        footer{margin-top:3rem;color:var(--muted);font-size:.7rem}
+        footer a{color:var(--accent);text-decoration:none}
+        @media(max-width:640px){h1{font-size:1.75rem}.cards{grid-template-columns:1fr}}
+    </style>
 </head>
 <body>
     <div class="container">
-        <header>
-            <h1>Welcome to {{project_name}}</h1>
-            <p class="subtitle">Powered by <strong>Syntara Framework</strong></p>
-        </header>
-        <main>
-            <div class="card-grid">
-                <div class="card">
-                    <h3>Documentation</h3>
-                    <p>Learn how to build with Syntara's powerful features.</p>
-                </div>
-                <div class="card">
-                    <h3>Post-Quantum Security</h3>
-                    <p>Your data is protected with Kyber1024 &amp; Dilithium5 by default.</p>
-                </div>
-                <div class="card">
-                    <h3>Multi-Database ORM</h3>
-                    <p>PostgreSQL, MySQL, SQLite, MongoDB, Redis — all supported.</p>
-                </div>
-                <div class="card">
-                    <h3>CLI Tooling</h3>
-                    <p>21 commands to scaffold, generate, test, and deploy.</p>
-                </div>
+        <div class="logo">
+            <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="64" height="64" rx="16" fill="#6C63FF"/>
+                <path d="M18 38L32 20L46 38" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M24 48L32 36L40 48" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+            </svg>
+        </div>
+
+        <span class="version">v0.1.0</span>
+        <h1><span>Syntara</span> Framework</h1>
+        <p class="subtitle">Production-grade, security-first full-stack web framework for Rust</p>
+
+        <div class="health" id="health">
+            <span class="health-badge" id="health-badge">
+                <span class="health-dot"></span>
+                Checking...
+            </span>
+        </div>
+
+        <div class="cards">
+            <div class="card">
+                <h3><span class="icon ic-shield">&#x1f6e1;</span> Post-Quantum Security</h3>
+                <p>ML-KEM-1024 key encapsulation &amp; ML-DSA-87 signatures. Future-proof cryptography out of the box.</p>
             </div>
-        </main>
+            <div class="card">
+                <h3><span class="icon ic-db">&#x1f4be;</span> Multi-Database ORM</h3>
+                <p>PostgreSQL, MySQL, SQLite, MongoDB, Redis, DynamoDB &mdash; switch with one config change.</p>
+            </div>
+            <div class="card">
+                <h3><span class="icon ic-cli">&#x2318;</span> CLI Tooling</h3>
+                <p>Generate controllers, models, services, migrations, and full CRUD resources in seconds.</p>
+            </div>
+            <div class="card">
+                <h3><span class="icon ic-bolt">&#x26a1;</span> Full Stack</h3>
+                <p>Vite-powered frontend, JWT auth, sessions, CSRF, Docker, Terraform &amp; Ansible built in.</p>
+            </div>
+        </div>
+
+        <div class="links">
+            <a href="https://github.com/sahachamod/Syntera" target="_blank">
+                <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                GitHub
+            </a>
+            <a href="/health">
+                <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 16A8 8 0 108 0a8 8 0 000 16zm.93-9.412l-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.399l-.244 0 .066-.32L8.33 6.588h.59zM8 5.5a1 1 0 110-2 1 1 0 010 2z"/></svg>
+                Health Check
+            </a>
+            <a href="/api/v1">
+                <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 1A1.5 1.5 0 003 2.5V3H2a1 1 0 00-1 1v8a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1h-1v-.5A1.5 1.5 0 0011.5 1h-7zM11 2.5V3H5v-.5a.5.5 0 01.5-.5h5a.5.5 0 01.5.5zM2 4h12v8H2V4zm2 2a.5.5 0 000 1h3a.5.5 0 000-1H4zm0 2.5a.5.5 0 000 1h5a.5.5 0 000-1H4z"/></svg>
+                API
+            </a>
+        </div>
+
+        <div class="commands">
+            <h4>Get Started</h4>
+            <div class="cmd"><code>syntara generate controller User</code></div>
+            <div class="cmd"><code>syntara generate model User</code></div>
+            <div class="cmd"><code>syntara generate resource Post</code></div>
+            <div class="cmd"><code>syntara generate signin</code></div>
+            <div class="cmd"><code>syntara generate navbar</code></div>
+        </div>
+
         <footer>
-            <p>&copy; 2024 {{project_name}}. Built with Syntara v0.1.0</p>
+            Built with <a href="https://github.com/sahachamod/Syntera">Syntara Framework</a> v0.1.0
         </footer>
     </div>
-    <script src="/js/app.js"></script>
+
+    <script>
+        fetch('/health')
+            .then(r=>r.json())
+            .then(d=>{
+                const b=document.getElementById('health-badge');
+                b.innerHTML='<span class="health-dot"></span> Server running';
+            })
+            .catch(()=>{
+                const b=document.getElementById('health-badge');
+                b.className='health-badge err';
+                b.innerHTML='<span class="health-dot"></span> Unhealthy';
+            });
+    </script>
 </body>
 </html>
