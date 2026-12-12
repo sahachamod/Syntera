@@ -696,7 +696,7 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
 fn generate_app_key() -> String {
     use rand::Rng;
     let mut rng = rand::thread_rng();
-    let key: Vec<u8> = (0..32).map(|_| rng.gen()).collect();
+    let key: Vec<u8> = (0..32).map(|_| rng.gen::<u8>()).collect();
     format!("syntara:{}", base64_encode(&key))
 }
 

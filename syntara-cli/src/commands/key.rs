@@ -111,7 +111,7 @@ async fn rotate() -> anyhow::Result<()> {
 fn generate_key() -> String {
     use rand::Rng;
     let mut rng = rand::thread_rng();
-    let key: Vec<u8> = (0..32).map(|_| rng.gen()).collect();
+    let key: Vec<u8> = (0..32).map(|_| rng.gen::<u8>()).collect();
     format!("base64:{}", base64_encode(&key))
 }
 
