@@ -133,7 +133,8 @@ impl<'a> TemplateEngine<'a> {
 
         // ── Bootstrap ──
         hbs.register_template_string("project/src/bootstrap/mod.rs", include_str!("../../../templates/project/src/bootstrap/mod.rs.hbs"))?;
-        hbs.register_template_string("project/src/bootstrap/app.rs", include_str!("../../../templates/project/src/bootstrap/app.rs.hbs"))?;
+        hbs.register_template_string("project/src/bootstrap/app.rs",
+            include_str!("../../../templates/project/src/bootstrap/app.rs.hbs"))?;
 
         // ── App structure (Laravel's app/) ──
         hbs.register_template_string("project/src/app/mod.rs", include_str!("../../../templates/project/src/app/mod.rs.hbs"))?;

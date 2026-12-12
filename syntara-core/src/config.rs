@@ -81,6 +81,7 @@ impl Config {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ServerConfig {
     pub host: String,
     pub port: u16,
@@ -95,7 +96,7 @@ impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             host: "127.0.0.1".into(),
-            port: 8080,
+            port: 3000,
             workers: None,
             tls_cert: None,
             tls_key: None,
@@ -106,6 +107,7 @@ impl Default for ServerConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DatabaseConfig {
     pub driver: String,
     pub host: String,
@@ -139,6 +141,7 @@ impl Default for DatabaseConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AuthConfig {
     pub jwt_secret: String,
     pub jwt_algorithm: String,
@@ -162,6 +165,7 @@ impl Default for AuthConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct MailConfig {
     pub driver: String,
     pub host: String,
@@ -189,6 +193,7 @@ impl Default for MailConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct CryptoConfig {
     pub default_hasher: String,
     pub default_cipher: String,
@@ -208,6 +213,7 @@ impl Default for CryptoConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct CorsConfig {
     pub allowed_origins: Vec<String>,
     pub allowed_methods: Vec<String>,

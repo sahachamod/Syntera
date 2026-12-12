@@ -3,10 +3,6 @@ use crate::routes;
 use crate::app;
 
 pub async fn create_app() -> Result<SyntaraApp, Box<dyn std::error::Error>> {
-    syntara_core::logging::init_default();
-
-    let config = Config::load(std::path::Path::new("."))?;
-
     let router = SyntaraRouter::new()
         .get("/", app::http::controllers::home_controller::index)
         .get("/health", app::http::controllers::health_controller::check)
@@ -15,14 +11,7 @@ pub async fn create_app() -> Result<SyntaraApp, Box<dyn std::error::Error>> {
 
     let app = SyntaraApp::new()
         .with_config_file(".".into())?
-        .register_routes(router)
-        .configure(AppConfig {
-            server: config.server(),
-            database: config.database(),
-            cors: config.cors(),
-            crypto: config.crypto(),
-            ..Default::default()
-        });
+        .register_routes(router);
 
     Ok(app)
 }
