@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Model)]
-#[syntara(table = "{{table_name}}")]
+#[syntara(table = "{{this.table_name}}")]
 pub struct {{PascalName}} {
     #[syntara(primary_key)]
     pub id: Uuid,

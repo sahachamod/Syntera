@@ -5,8 +5,6 @@ edition.workspace = true
 description = "Syntara Framework - Multi-database ORM with migrations and query builder"
 
 [dependencies]
-syntara-crypto = { path = "../syntara-crypto" }
-
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -33,10 +31,6 @@ mongodb = { version = "3" }
 
 # Redis
 redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
-
-# Query building
-sea-query = { version = "0.32", features = ["backend-postgres", "backend-mysql", "backend-sqlite"] }
-sea-query-binder = { version = "0.7", features = ["sqlx-postgres", "sqlx-mysql", "sqlx-sqlite"] }
 
 # Utilities
 dotenvy = "0.15"

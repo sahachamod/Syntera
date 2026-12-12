@@ -6,6 +6,7 @@ use quote::quote;
 use syn::{parse_macro_input, DeriveInput, ItemFn};
 
 #[derive(Debug, FromMeta)]
+#[allow(dead_code)]
 struct ControllerArgs {
     #[darling(default)]
     path: Option<String>,
@@ -26,6 +27,7 @@ struct ModelArgs {
 }
 
 #[derive(Debug, FromMeta)]
+#[allow(dead_code)]
 struct RouteArgs {
     path: String,
     #[darling(default)]

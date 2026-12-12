@@ -14,7 +14,7 @@ pub async fn execute(all: bool) -> anyhow::Result<()> {
 
     let mut cleaned = 0u64;
 
-    if let Ok(metadata) = fs::metadata("target") {
+    if let Ok(_metadata) = fs::metadata("target") {
         if all {
             let size = dir_size("target");
             fs::remove_dir_all("target")?;

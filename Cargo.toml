@@ -11,9 +11,6 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
-authors = ["Syntara Framework Contributors"]
-description = "Syntara - A production-grade, security-first full-stack web framework"
 
 [workspace.dependencies]
 tokio = { version = "1", features = ["full"] }

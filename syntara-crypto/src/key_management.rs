@@ -18,7 +18,7 @@ pub fn derive_key(master_key: &[u8], context: &str, key_id: &str) -> Result<[u8;
     let info = key_id.as_bytes();
     let mut okm = [0u8; 32];
     let mut t = Vec::new();
-    let mut counter = 1u8;
+    let counter = 1u8;
 
     let mut expand_mac =
         Hmac::<Sha256>::new_from_slice(&prk).map_err(|e| CryptoError::KeyDerivationError(e.to_string()))?;
@@ -52,7 +52,7 @@ pub struct KeyRotation {
 struct KeyEntry {
     id: String,
     key: Vec<u8>,
-    created_at: chrono::DateTime<chrono::Utc>,
+    _created_at: chrono::DateTime<chrono::Utc>,
     expires_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
@@ -62,7 +62,7 @@ impl KeyRotation {
             keys: vec![KeyEntry {
                 id: key_id.to_string(),
                 key: initial_key,
-                created_at: chrono::Utc::now(),
+                _created_at: chrono::Utc::now(),
                 expires_at: None,
             }],
             current_index: 0,
@@ -74,7 +74,7 @@ impl KeyRotation {
         self.keys.push(KeyEntry {
             id: key_id.to_string(),
             key: new_key,
-            created_at: chrono::Utc::now(),
+            _created_at: chrono::Utc::now(),
             expires_at,
         });
         self.current_index = self.keys.len() - 1;

@@ -54,7 +54,7 @@ pub trait Model: Send + Sync + Sized {
         QueryBuilder::new().table(Self::table_name())
     }
 
-    async fn find(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<Self> {
+    async fn find(_pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<Self> {
         let _ = Self::query()
             .where_eq(Self::primary_key(), id.into())
             .limit(1)
@@ -67,12 +67,12 @@ pub trait Model: Send + Sync + Sized {
         Self::find(pool, id).await
     }
 
-    async fn all(pool: &ConnectionPool) -> OrmResult<Vec<Self>> {
+    async fn all(_pool: &ConnectionPool) -> OrmResult<Vec<Self>> {
         let _ = Self::query().build_sql();
         Ok(Vec::new())
     }
 
-    async fn create(pool: &ConnectionPool, data: JsonValue) -> OrmResult<Self> {
+    async fn create(_pool: &ConnectionPool, data: JsonValue) -> OrmResult<Self> {
         let obj = data
             .as_object()
             .ok_or_else(|| OrmError::ValidationError("Expected JSON object".into()))?;
@@ -98,7 +98,7 @@ pub trait Model: Send + Sync + Sized {
     }
 
     async fn update_record(
-        pool: &ConnectionPool,
+        _pool: &ConnectionPool,
         id: impl Into<Value> + Send,
         data: JsonValue,
     ) -> OrmResult<Self> {
@@ -128,7 +128,7 @@ pub trait Model: Send + Sync + Sized {
         Self::from_json(data)
     }
 
-    async fn delete_record(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
+    async fn delete_record(_pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
         let _ = Self::query()
             .where_eq(Self::primary_key(), id.into())
             .delete()
@@ -136,7 +136,7 @@ pub trait Model: Send + Sync + Sized {
         Ok(())
     }
 
-    async fn count(pool: &ConnectionPool) -> OrmResult<u64> {
+    async fn count(_pool: &ConnectionPool) -> OrmResult<u64> {
         let _ = Self::query().build_count_sql();
         Ok(0)
     }
@@ -171,7 +171,7 @@ pub trait SoftDelete: Model {
         "deleted_at"
     }
 
-    async fn soft_delete(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
+    async fn soft_delete(_pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
         let now = chrono::Utc::now().to_rfc3339();
         let _ = Self::query()
             .where_eq(Self::primary_key(), id.into())
@@ -183,7 +183,7 @@ pub trait SoftDelete: Model {
         Ok(())
     }
 
-    async fn restore(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
+    async fn restore(_pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
         let _ = Self::query()
             .where_eq(Self::primary_key(), id.into())
             .update(vec![(Self::deleted_at_column().to_string(), Value::Null)])

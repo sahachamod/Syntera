@@ -9,7 +9,7 @@ impl MigrationTrait for Migration{{timestamp}} {
     }
 
     async fn up(&self, schema: &mut Schema) -> Result<(), MigrationError> {
-        schema.create_table("{{table_name}}", |table| {
+        schema.create_table("{{this.table_name}}", |table| {
             table.uuid("id").primary();
             table.timestamp("created_at").default_now();
             table.timestamp("updated_at").default_now();
@@ -17,6 +17,6 @@ impl MigrationTrait for Migration{{timestamp}} {
     }
 
     async fn down(&self, schema: &mut Schema) -> Result<(), MigrationError> {
-        schema.drop_table("{{table_name}}").await
+        schema.drop_table("{{this.table_name}}").await
     }
 }

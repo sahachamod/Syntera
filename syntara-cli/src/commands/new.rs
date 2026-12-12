@@ -816,3 +816,91 @@ fn base64_encode(data: &[u8]) -> String {
     use base64::Engine;
     base64::engine::general_purpose::STANDARD.encode(data)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::templates::{TemplateEngine, ProjectData};
+
+    fn test_data(css: &str) -> ProjectData {
+        ProjectData {
+            project_name: "test-app".into(),
+            crate_name: "test_app".into(),
+            db_type: "postgres".into(),
+            db_driver: "postgres".into(),
+            db_port: 5432,
+            db_conn_string: "postgres://u:p@h:5432/db".into(),
+            crypto_mode: "pqc-mlkem1024-mldsa87".into(),
+            crypto_kem: "ml-kem-1024".into(),
+            crypto_sign: "ml-dsa-87".into(),
+            crypto_cipher: "aes-256-gcm".into(),
+            app_key: "syntara:test".into(),
+            app_port: 3000,
+            jwt_secret: "jwt_test".into(),
+            session_secret: "session_test".into(),
+            csrf_secret: "csrf_test".into(),
+            infra_mode: "fullstack".into(),
+            has_docker: true,
+            has_terraform: true,
+            has_ansible: true,
+            has_k8s: false,
+            css_framework: css.into(),
+            css_npm_deps: String::new(),
+            css_npm_dev_deps: String::new(),
+        }
+    }
+
+    #[test]
+    fn all_css_frameworks_render_all_templates() {
+        let css_keys: Vec<&str> = CSS_OPTIONS.iter().map(|o| o.key).collect();
+        let engine = TemplateEngine::new().expect("template engine init");
+
+        for css in &css_keys {
+            let data = test_data(css);
+            for (tmpl, out) in TemplateEngine::project_templates() {
+                engine.render(tmpl, &data)
+                    .unwrap_or_else(|e| panic!("[{}] {}: {}", css, out, e));
+            }
+            for (tmpl, out) in TemplateEngine::backend_templates() {
+                engine.render(tmpl, &data)
+                    .unwrap_or_else(|e| panic!("[{}] {}: {}", css, out, e));
+            }
+            for (tmpl, out) in TemplateEngine::frontend_templates() {
+                engine.render(tmpl, &data)
+                    .unwrap_or_else(|e| panic!("[{}] {}: {}", css, out, e));
+            }
+            for (tmpl, out) in TemplateEngine::resource_templates() {
+                engine.render(tmpl, &data)
+                    .unwrap_or_else(|e| panic!("[{}] {}: {}", css, out, e));
+            }
+            for (tmpl, out) in TemplateEngine::docker_templates() {
+                engine.render(tmpl, &data)
+                    .unwrap_or_else(|e| panic!("[{}] {}: {}", css, out, e));
+            }
+            for (tmpl, out) in TemplateEngine::terraform_templates() {
+                engine.render(tmpl, &data)
+                    .unwrap_or_else(|e| panic!("[{}] {}: {}", css, out, e));
+            }
+            for (tmpl, out) in TemplateEngine::ansible_templates() {
+                engine.render(tmpl, &data)
+                    .unwrap_or_else(|e| panic!("[{}] {}: {}", css, out, e));
+            }
+        }
+    }
+
+    #[test]
+    fn all_database_drivers_render() {
+        let dbs = ["postgres", "mysql", "sqlite", "mongodb", "redis", "duckdb", "leveldb", "rocksdb", "lmdb", "berkeleydb"];
+        let engine = TemplateEngine::new().expect("template engine init");
+
+        for db in &dbs {
+            let mut data = test_data("tailwind");
+            data.db_driver = db.to_string();
+            data.db_type = db.to_string();
+            for (tmpl, out) in TemplateEngine::project_templates() {
+                engine.render(tmpl, &data)
+                    .unwrap_or_else(|e| panic!("[{}] {}: {}", db, out, e));
+            }
+        }
+    }
+}

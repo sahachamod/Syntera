@@ -177,7 +177,8 @@ impl SyntaraApp {
             .layer(cors_layer)
             .layer(TraceLayer::new_for_http())
             .layer(tower_http::limit::RequestBodyLimitLayer::new(body_limit))
-            .layer(tower_http::timeout::TimeoutLayer::new(
+            .layer(tower_http::timeout::TimeoutLayer::with_status_code(
+                axum::http::StatusCode::REQUEST_TIMEOUT,
                 std::time::Duration::from_secs(timeout_secs),
             ))
             .with_state(state);

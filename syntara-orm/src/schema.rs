@@ -231,7 +231,7 @@ impl TableBuilder {
     pub fn enum_col(&mut self, name: &str, values: &[&str]) -> ColumnBuilder<'_> {
         match self.db_type {
             DatabaseType::Postgres => {
-                let type_name = format!("{}_{}", self.name, name);
+                let _type_name = format!("{}_{}", self.name, name);
                 let vals = values
                     .iter()
                     .map(|v| format!("'{v}'"))

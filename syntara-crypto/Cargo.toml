@@ -5,13 +5,9 @@ edition.workspace = true
 description = "Syntara Framework - Post-quantum cryptography and security module"
 
 [dependencies]
-tokio.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true
-tracing.workspace = true
 chrono.workspace = true
-uuid.workspace = true
 
 # Post-quantum cryptography
 pqcrypto-kyber = "0.8"
@@ -30,12 +26,9 @@ aes-gcm = "0.10"
 chacha20poly1305 = "0.10"
 
 # Key exchange & signing
-x25519-dalek = { version = "2", features = ["static_secrets"] }
 ed25519-dalek = { version = "2", features = ["rand_core"] }
 
 # Utilities
 rand = "0.8"
 base64 = "0.22"
-hex = "0.4"
 zeroize = { version = "1", features = ["derive"] }
-constant_time_eq = "0.3"

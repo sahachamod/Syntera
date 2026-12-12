@@ -5,10 +5,6 @@ edition.workspace = true
 description = "Syntara Framework - Core web framework with routing, middleware, auth, and more"
 
 [dependencies]
-syntara-crypto = { path = "../syntara-crypto" }
-syntara-orm = { path = "../syntara-orm" }
-syntara-macros = { path = "../syntara-macros" }
-
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -21,7 +17,6 @@ async-trait.workspace = true
 
 # HTTP framework
 axum = { version = "0.7", features = ["ws", "multipart", "macros"] }
-axum-extra = { version = "0.9", features = ["typed-header", "cookie", "query"] }
 tower = { version = "0.5", features = ["full"] }
 tower-http = { version = "0.6", features = ["cors", "compression-gzip", "trace", "fs", "limit", "timeout"] }
 hyper = { version = "1", features = ["full"] }
@@ -37,26 +32,14 @@ regex = "1"
 config = "0.14"
 dotenvy = "0.15"
 
-# Templating
-tera = "1"
-
 # Email
 lettre = { version = "0.11", default-features = false, features = ["tokio1-rustls-tls", "builder", "hostname", "smtp-transport"] }
 
 # WebSocket (via axum)
 tokio-tungstenite = "0.24"
 
-# Job queue
-tokio-cron-scheduler = "0.13"
-
 # Serialization formats
 toml = "0.8"
-
-# Session
-tower-sessions = "0.13"
-
-# CSRF
-csrf = "0.4"
 
 # Password hashing (used in auth module)
 argon2 = "0.5"

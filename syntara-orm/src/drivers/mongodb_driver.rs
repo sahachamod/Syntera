@@ -1,9 +1,7 @@
-use async_trait::async_trait;
 use mongodb::bson::{doc, Bson, Document};
 use mongodb::options::FindOptions;
 use mongodb::Client;
 use serde_json::Value as JsonValue;
-use tokio_stream::StreamExt;
 
 use crate::{OrmError, OrmResult};
 

@@ -153,7 +153,3 @@ fn write_env_key(key: &str, value: &str, force: bool) -> anyhow::Result<()> {
     fs::write(env_path, format!("{}\n", new_content.trim_end()))?;
     Ok(())
 }
-
-pub fn generate_secret_value(prefix: &str, bytes: usize) -> String {
-    generate_key(prefix, bytes)
-}

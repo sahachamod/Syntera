@@ -9,18 +9,10 @@ name = "syntara"
 path = "src/main.rs"
 
 [dependencies]
-syntara-core = { path = "../syntara-core" }
-syntara-crypto = { path = "../syntara-crypto" }
-syntara-orm = { path = "../syntara-orm" }
-
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
-tracing.workspace = true
-tracing-subscriber.workspace = true
 chrono.workspace = true
-uuid.workspace = true
 
 # CLI framework
 clap = { version = "4", features = ["derive", "env", "color"] }
@@ -37,13 +29,7 @@ indicatif = "0.17"
 
 # File operations
 walkdir = "2"
-fs_extra = "1"
-toml = "0.8"
-toml_edit = "0.22"
-dotenvy = "0.15"
-
-# Network (for serve command)
-reqwest = { version = "0.12", features = ["json"] }
+# File watching (for serve command)
 notify = "7"
 ctrlc = "3"
 

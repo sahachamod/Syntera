@@ -5,7 +5,7 @@ use pqcrypto_dilithium::dilithium5;
 use pqcrypto_kyber::kyber1024;
 use pqcrypto_traits::kem::{Ciphertext as KemCiphertext, PublicKey as KemPublicKey, SecretKey as KemSecretKey, SharedSecret as KemSharedSecret};
 use pqcrypto_traits::sign::{
-    DetachedSignature, PublicKey as SignPublicKey, SecretKey as SignSecretKey, SignedMessage,
+    DetachedSignature, PublicKey as SignPublicKey, SecretKey as SignSecretKey,
 };
 use serde::{Deserialize, Serialize};
 
