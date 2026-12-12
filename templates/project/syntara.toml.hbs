@@ -5,20 +5,34 @@ env = "development"
 
 [server]
 host = "127.0.0.1"
-port = 3000
+port = {{app_port}}
 workers = 0  # 0 = auto (number of CPU cores)
 
 [database]
-driver = "{{db_type}}"
+type = "{{db_type}}"
+driver = "{{db_driver}}"
+{{#if (eq db_driver "sqlite")}}
+path = "database/{{project_name}}.db"
+{{else if (eq db_driver "duckdb")}}
+path = "database/{{project_name}}.duckdb"
+{{else if (eq db_driver "leveldb")}}
+path = "database/{{project_name}}_leveldb"
+{{else if (eq db_driver "rocksdb")}}
+path = "database/{{project_name}}_rocksdb"
+{{else if (eq db_driver "lmdb")}}
+path = "database/{{project_name}}_lmdb"
+{{else}}
+host = "127.0.0.1"
+port = {{db_port}}
+{{/if}}
 pool_size = 10
 timeout = 30
 
 [crypto]
-default_hasher = "{{crypto_mode}}"
-pqc_enabled = true
-pqc_kem = "kyber1024"
-pqc_sign = "dilithium5"
-encryption = "aes-256-gcm"
+mode = "{{crypto_mode}}"
+kem = "{{crypto_kem}}"
+sign = "{{crypto_sign}}"
+cipher = "{{crypto_cipher}}"
 key_rotation_days = 90
 
 [auth]
@@ -50,5 +64,12 @@ port = 587
 driver = "cookie"
 lifetime = 120
 secure = true
+
+{{#if has_k8s}}
+[kubernetes]
+enabled = true
+namespace = "{{project_name}}"
+replicas = 2
+{{/if}}
 
 [plugins]

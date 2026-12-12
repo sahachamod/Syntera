@@ -8,6 +8,375 @@ use indicatif::{ProgressBar, ProgressStyle};
 
 use crate::templates::{TemplateEngine, ProjectData};
 
+// ═══════════════════════════════════════════════════════════════
+//  DATABASE DEFINITIONS
+// ═══════════════════════════════════════════════════════════════
+
+struct DbOption {
+    label: &'static str,
+    key: &'static str,
+    driver: &'static str,
+    default_port: u16,
+    conn_string: &'static str,
+}
+
+struct DbCategory {
+    name: &'static str,
+    databases: &'static [DbOption],
+}
+
+const DB_CATEGORIES: &[DbCategory] = &[
+    DbCategory {
+        name: "Relational (SQL)",
+        databases: &[
+            DbOption { label: "PostgreSQL [Recommended]", key: "postgres", driver: "postgres", default_port: 5432, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "MySQL", key: "mysql", driver: "mysql", default_port: 3306, conn_string: "mysql://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "MariaDB", key: "mariadb", driver: "mysql", default_port: 3306, conn_string: "mysql://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "SQLite", key: "sqlite", driver: "sqlite", default_port: 0, conn_string: "sqlite://{db}.db" },
+            DbOption { label: "Microsoft SQL Server", key: "mssql", driver: "mssql", default_port: 1433, conn_string: "mssql://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Oracle Database", key: "oracle", driver: "oracle", default_port: 1521, conn_string: "oracle://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "IBM Db2", key: "db2", driver: "db2", default_port: 50000, conn_string: "db2://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "CockroachDB", key: "cockroachdb", driver: "postgres", default_port: 26257, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}?sslmode=verify-full" },
+            DbOption { label: "TiDB", key: "tidb", driver: "mysql", default_port: 4000, conn_string: "mysql://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "YugabyteDB", key: "yugabytedb", driver: "postgres", default_port: 5433, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Amazon Aurora (PostgreSQL)", key: "aurora-pg", driver: "postgres", default_port: 5432, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}?sslmode=require" },
+            DbOption { label: "Amazon Aurora (MySQL)", key: "aurora-mysql", driver: "mysql", default_port: 3306, conn_string: "mysql://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "SAP HANA", key: "saphana", driver: "saphana", default_port: 30015, conn_string: "hana://{user}:{pass}@{host}:{port}" },
+            DbOption { label: "Firebird", key: "firebird", driver: "firebird", default_port: 3050, conn_string: "firebird://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "H2 Database", key: "h2", driver: "h2", default_port: 9092, conn_string: "h2://{host}:{port}/{db}" },
+            DbOption { label: "Apache Derby", key: "derby", driver: "derby", default_port: 1527, conn_string: "derby://{host}:{port}/{db}" },
+            DbOption { label: "Informix", key: "informix", driver: "informix", default_port: 9088, conn_string: "informix://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Sybase ASE", key: "sybase", driver: "sybase", default_port: 5000, conn_string: "sybase://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Teradata", key: "teradata", driver: "teradata", default_port: 1025, conn_string: "teradata://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Vertica", key: "vertica", driver: "vertica", default_port: 5433, conn_string: "vertica://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "SingleStore (MemSQL)", key: "singlestore", driver: "mysql", default_port: 3306, conn_string: "mysql://{user}:{pass}@{host}:{port}/{db}" },
+        ],
+    },
+    DbCategory {
+        name: "NoSQL (Document)",
+        databases: &[
+            DbOption { label: "MongoDB", key: "mongodb", driver: "mongodb", default_port: 27017, conn_string: "mongodb://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "CouchDB", key: "couchdb", driver: "couchdb", default_port: 5984, conn_string: "http://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Couchbase", key: "couchbase", driver: "couchbase", default_port: 8091, conn_string: "couchbase://{host}" },
+            DbOption { label: "RavenDB", key: "ravendb", driver: "ravendb", default_port: 8080, conn_string: "http://{host}:{port}" },
+            DbOption { label: "FerretDB (Postgres-backed Mongo)", key: "ferretdb", driver: "mongodb", default_port: 27017, conn_string: "mongodb://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Amazon DocumentDB", key: "documentdb", driver: "mongodb", default_port: 27017, conn_string: "mongodb://{user}:{pass}@{host}:{port}/{db}?tls=true&retryWrites=false" },
+            DbOption { label: "MarkLogic", key: "marklogic", driver: "marklogic", default_port: 8000, conn_string: "http://{user}:{pass}@{host}:{port}" },
+            DbOption { label: "Azure Cosmos DB (MongoDB API)", key: "cosmosdb-mongo", driver: "mongodb", default_port: 10255, conn_string: "mongodb://{user}:{pass}@{host}:{port}/{db}?ssl=true" },
+            DbOption { label: "Google Cloud Firestore", key: "firestore", driver: "firestore", default_port: 0, conn_string: "firestore://project={db}" },
+        ],
+    },
+    DbCategory {
+        name: "Key-Value",
+        databases: &[
+            DbOption { label: "Redis", key: "redis", driver: "redis", default_port: 6379, conn_string: "redis://{host}:{port}" },
+            DbOption { label: "Amazon DynamoDB", key: "dynamodb", driver: "dynamodb", default_port: 0, conn_string: "dynamodb://region={host}" },
+            DbOption { label: "Aerospike", key: "aerospike", driver: "aerospike", default_port: 3000, conn_string: "aerospike://{host}:{port}" },
+            DbOption { label: "LevelDB (Embedded)", key: "leveldb", driver: "leveldb", default_port: 0, conn_string: "leveldb://{db}" },
+            DbOption { label: "RocksDB (Embedded)", key: "rocksdb", driver: "rocksdb", default_port: 0, conn_string: "rocksdb://{db}" },
+            DbOption { label: "FoundationDB", key: "foundationdb", driver: "foundationdb", default_port: 4500, conn_string: "fdb://{host}:{port}" },
+            DbOption { label: "etcd", key: "etcd", driver: "etcd", default_port: 2379, conn_string: "etcd://{host}:{port}" },
+            DbOption { label: "Hazelcast", key: "hazelcast", driver: "hazelcast", default_port: 5701, conn_string: "hazelcast://{host}:{port}" },
+            DbOption { label: "Riak KV", key: "riak", driver: "riak", default_port: 8098, conn_string: "riak://{host}:{port}" },
+            DbOption { label: "Berkeley DB (Embedded)", key: "berkeleydb", driver: "berkeleydb", default_port: 0, conn_string: "berkeleydb://{db}" },
+        ],
+    },
+    DbCategory {
+        name: "Graph",
+        databases: &[
+            DbOption { label: "Neo4j", key: "neo4j", driver: "neo4j", default_port: 7687, conn_string: "bolt://{user}:{pass}@{host}:{port}" },
+            DbOption { label: "Amazon Neptune", key: "neptune", driver: "neptune", default_port: 8182, conn_string: "wss://{host}:{port}/gremlin" },
+            DbOption { label: "ArangoDB (Multi-model)", key: "arangodb", driver: "arangodb", default_port: 8529, conn_string: "http://{user}:{pass}@{host}:{port}" },
+            DbOption { label: "JanusGraph", key: "janusgraph", driver: "janusgraph", default_port: 8182, conn_string: "ws://{host}:{port}/gremlin" },
+            DbOption { label: "TigerGraph", key: "tigergraph", driver: "tigergraph", default_port: 9000, conn_string: "http://{host}:{port}" },
+            DbOption { label: "Dgraph", key: "dgraph", driver: "dgraph", default_port: 9080, conn_string: "dgraph://{host}:{port}" },
+            DbOption { label: "Memgraph", key: "memgraph", driver: "neo4j", default_port: 7687, conn_string: "bolt://{user}:{pass}@{host}:{port}" },
+            DbOption { label: "OrientDB (Multi-model)", key: "orientdb", driver: "orientdb", default_port: 2424, conn_string: "remote:{host}:{port}/{db}" },
+            DbOption { label: "TypeDB", key: "typedb", driver: "typedb", default_port: 1729, conn_string: "typedb://{host}:{port}" },
+            DbOption { label: "NebulaGraph", key: "nebulagraph", driver: "nebulagraph", default_port: 9669, conn_string: "nebula://{host}:{port}" },
+        ],
+    },
+    DbCategory {
+        name: "Time-Series",
+        databases: &[
+            DbOption { label: "InfluxDB", key: "influxdb", driver: "influxdb", default_port: 8086, conn_string: "http://{host}:{port}" },
+            DbOption { label: "TimescaleDB (PostgreSQL)", key: "timescaledb", driver: "postgres", default_port: 5432, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "QuestDB", key: "questdb", driver: "postgres", default_port: 8812, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "VictoriaMetrics", key: "victoriametrics", driver: "victoriametrics", default_port: 8428, conn_string: "http://{host}:{port}" },
+            DbOption { label: "Prometheus", key: "prometheus", driver: "prometheus", default_port: 9090, conn_string: "http://{host}:{port}" },
+            DbOption { label: "Apache IoTDB", key: "iotdb", driver: "iotdb", default_port: 6667, conn_string: "iotdb://{host}:{port}" },
+            DbOption { label: "TDengine", key: "tdengine", driver: "tdengine", default_port: 6030, conn_string: "taos://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "OpenTSDB", key: "opentsdb", driver: "opentsdb", default_port: 4242, conn_string: "http://{host}:{port}" },
+            DbOption { label: "Graphite", key: "graphite", driver: "graphite", default_port: 2003, conn_string: "graphite://{host}:{port}" },
+            DbOption { label: "M3DB", key: "m3db", driver: "m3db", default_port: 7201, conn_string: "http://{host}:{port}" },
+        ],
+    },
+    DbCategory {
+        name: "Search & Analytics",
+        databases: &[
+            DbOption { label: "Elasticsearch", key: "elasticsearch", driver: "elasticsearch", default_port: 9200, conn_string: "http://{user}:{pass}@{host}:{port}" },
+            DbOption { label: "OpenSearch", key: "opensearch", driver: "opensearch", default_port: 9200, conn_string: "https://{user}:{pass}@{host}:{port}" },
+            DbOption { label: "Apache Solr", key: "solr", driver: "solr", default_port: 8983, conn_string: "http://{host}:{port}/solr" },
+            DbOption { label: "ClickHouse", key: "clickhouse", driver: "clickhouse", default_port: 8123, conn_string: "clickhouse://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Apache Druid", key: "druid", driver: "druid", default_port: 8888, conn_string: "http://{host}:{port}" },
+            DbOption { label: "Apache Pinot", key: "pinot", driver: "pinot", default_port: 9000, conn_string: "http://{host}:{port}" },
+            DbOption { label: "Snowflake", key: "snowflake", driver: "snowflake", default_port: 443, conn_string: "snowflake://{user}:{pass}@{host}/{db}" },
+            DbOption { label: "Google BigQuery", key: "bigquery", driver: "bigquery", default_port: 0, conn_string: "bigquery://project={host}&dataset={db}" },
+            DbOption { label: "Amazon Redshift", key: "redshift", driver: "postgres", default_port: 5439, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Databricks", key: "databricks", driver: "databricks", default_port: 443, conn_string: "databricks://{host}:{port}/{db}" },
+            DbOption { label: "DuckDB (Embedded)", key: "duckdb", driver: "duckdb", default_port: 0, conn_string: "duckdb://{db}.duckdb" },
+        ],
+    },
+    DbCategory {
+        name: "Cloud-Managed",
+        databases: &[
+            DbOption { label: "Amazon RDS (PostgreSQL)", key: "rds-pg", driver: "postgres", default_port: 5432, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}?sslmode=require" },
+            DbOption { label: "Amazon RDS (MySQL)", key: "rds-mysql", driver: "mysql", default_port: 3306, conn_string: "mysql://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Azure SQL Database", key: "azuresql", driver: "mssql", default_port: 1433, conn_string: "mssql://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Azure Cosmos DB (SQL API)", key: "cosmosdb-sql", driver: "cosmosdb", default_port: 443, conn_string: "https://{host}:{port}" },
+            DbOption { label: "Google Cloud SQL (PostgreSQL)", key: "cloudsql-pg", driver: "postgres", default_port: 5432, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Google Cloud Spanner", key: "spanner", driver: "spanner", default_port: 0, conn_string: "spanner://projects/{host}/instances/{db}" },
+            DbOption { label: "Oracle Autonomous Database", key: "oracle-auto", driver: "oracle", default_port: 1522, conn_string: "oracle://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "MongoDB Atlas", key: "atlas", driver: "mongodb", default_port: 27017, conn_string: "mongodb+srv://{user}:{pass}@{host}/{db}" },
+            DbOption { label: "Supabase (PostgreSQL)", key: "supabase", driver: "postgres", default_port: 5432, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Neon (Serverless PostgreSQL)", key: "neon", driver: "postgres", default_port: 5432, conn_string: "postgres://{user}:{pass}@{host}/{db}?sslmode=require" },
+            DbOption { label: "PlanetScale (MySQL)", key: "planetscale", driver: "mysql", default_port: 3306, conn_string: "mysql://{user}:{pass}@{host}/{db}?sslmode=require" },
+            DbOption { label: "CockroachDB Cloud", key: "cockroachdb-cloud", driver: "postgres", default_port: 26257, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}?sslmode=verify-full" },
+            DbOption { label: "Aiven (Multi-DB)", key: "aiven", driver: "postgres", default_port: 5432, conn_string: "postgres://{user}:{pass}@{host}:{port}/{db}?sslmode=require" },
+        ],
+    },
+    DbCategory {
+        name: "Embedded",
+        databases: &[
+            DbOption { label: "SQLite (Embedded SQL)", key: "sqlite", driver: "sqlite", default_port: 0, conn_string: "sqlite://{db}.db" },
+            DbOption { label: "DuckDB (Embedded Analytics)", key: "duckdb", driver: "duckdb", default_port: 0, conn_string: "duckdb://{db}.duckdb" },
+            DbOption { label: "RocksDB (Embedded KV)", key: "rocksdb", driver: "rocksdb", default_port: 0, conn_string: "rocksdb://{db}" },
+            DbOption { label: "LevelDB (Embedded KV)", key: "leveldb", driver: "leveldb", default_port: 0, conn_string: "leveldb://{db}" },
+            DbOption { label: "LMDB (Embedded KV)", key: "lmdb", driver: "lmdb", default_port: 0, conn_string: "lmdb://{db}" },
+            DbOption { label: "Realm (Mobile)", key: "realm", driver: "realm", default_port: 0, conn_string: "realm://{db}" },
+            DbOption { label: "Berkeley DB", key: "berkeleydb", driver: "berkeleydb", default_port: 0, conn_string: "berkeleydb://{db}" },
+            DbOption { label: "PouchDB (Browser/Node)", key: "pouchdb", driver: "pouchdb", default_port: 0, conn_string: "pouchdb://{db}" },
+        ],
+    },
+    DbCategory {
+        name: "Legacy & Enterprise",
+        databases: &[
+            DbOption { label: "IBM IMS", key: "ims", driver: "ims", default_port: 0, conn_string: "ims://{host}" },
+            DbOption { label: "Sybase IQ", key: "sybase-iq", driver: "sybase", default_port: 2638, conn_string: "sybase://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Ingres", key: "ingres", driver: "ingres", default_port: 21064, conn_string: "ingres://{host}:{port}/{db}" },
+            DbOption { label: "ADABAS", key: "adabas", driver: "adabas", default_port: 0, conn_string: "adabas://{host}" },
+            DbOption { label: "InterSystems IRIS", key: "iris", driver: "iris", default_port: 1972, conn_string: "iris://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "Apache Cassandra", key: "cassandra", driver: "cassandra", default_port: 9042, conn_string: "cassandra://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "ScyllaDB (Cassandra-compatible)", key: "scylladb", driver: "cassandra", default_port: 9042, conn_string: "cassandra://{user}:{pass}@{host}:{port}/{db}" },
+            DbOption { label: "RethinkDB", key: "rethinkdb", driver: "rethinkdb", default_port: 28015, conn_string: "rethinkdb://{host}:{port}/{db}" },
+        ],
+    },
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  CRYPTOGRAPHY DEFINITIONS
+// ═══════════════════════════════════════════════════════════════
+
+struct CryptoOption {
+    label: &'static str,
+    key: &'static str,
+    kem: &'static str,
+    sign: &'static str,
+    cipher: &'static str,
+    category: &'static str,
+}
+
+const CRYPTO_OPTIONS: &[CryptoOption] = &[
+    // ── Post-Quantum ──
+    CryptoOption { label: "Post-Quantum (ML-KEM-1024 + ML-DSA-87) [Recommended]", key: "pqc-mlkem1024-mldsa87", kem: "ml-kem-1024", sign: "ml-dsa-87", cipher: "aes-256-gcm", category: "POST-QUANTUM" },
+    CryptoOption { label: "Post-Quantum (ML-KEM-768 + ML-DSA-65)", key: "pqc-mlkem768-mldsa65", kem: "ml-kem-768", sign: "ml-dsa-65", cipher: "aes-256-gcm", category: "POST-QUANTUM" },
+    CryptoOption { label: "Post-Quantum (ML-KEM-512 + ML-DSA-44)", key: "pqc-mlkem512-mldsa44", kem: "ml-kem-512", sign: "ml-dsa-44", cipher: "aes-256-gcm", category: "POST-QUANTUM" },
+    CryptoOption { label: "Post-Quantum (SLH-DSA-SHAKE-256f)", key: "pqc-slhdsa-256f", kem: "ml-kem-1024", sign: "slh-dsa-shake-256f", cipher: "aes-256-gcm", category: "POST-QUANTUM" },
+    CryptoOption { label: "Post-Quantum (SLH-DSA-SHAKE-256s)", key: "pqc-slhdsa-256s", kem: "ml-kem-1024", sign: "slh-dsa-shake-256s", cipher: "aes-256-gcm", category: "POST-QUANTUM" },
+    // ── Classical ──
+    CryptoOption { label: "Classical (AES-256-GCM + Ed25519)", key: "classical-ed25519", kem: "x25519", sign: "ed25519", cipher: "aes-256-gcm", category: "CLASSICAL" },
+    CryptoOption { label: "Classical (AES-256-GCM + ECDSA P-384)", key: "classical-p384", kem: "ecdh-p384", sign: "ecdsa-p384", cipher: "aes-256-gcm", category: "CLASSICAL" },
+    CryptoOption { label: "Classical (AES-256-GCM + RSA-4096)", key: "classical-rsa4096", kem: "rsa-4096", sign: "rsa-4096", cipher: "aes-256-gcm", category: "CLASSICAL" },
+    CryptoOption { label: "Classical (ChaCha20-Poly1305 + Ed25519)", key: "classical-chacha-ed25519", kem: "x25519", sign: "ed25519", cipher: "chacha20-poly1305", category: "CLASSICAL" },
+    CryptoOption { label: "Classical (AES-256-GCM + X25519)", key: "classical-x25519", kem: "x25519", sign: "ed25519", cipher: "aes-256-gcm", category: "CLASSICAL" },
+    // ── Hybrid ──
+    CryptoOption { label: "Hybrid (ML-KEM-1024 + X25519)", key: "hybrid-mlkem1024-x25519", kem: "ml-kem-1024+x25519", sign: "ml-dsa-87+ed25519", cipher: "aes-256-gcm", category: "HYBRID" },
+    CryptoOption { label: "Hybrid (ML-KEM-768 + X25519)", key: "hybrid-mlkem768-x25519", kem: "ml-kem-768+x25519", sign: "ml-dsa-65+ed25519", cipher: "aes-256-gcm", category: "HYBRID" },
+    CryptoOption { label: "Hybrid (ML-KEM-1024 + X25519 + AES-256-GCM)", key: "hybrid-mlkem1024-x25519-aes", kem: "ml-kem-1024+x25519", sign: "ml-dsa-87+ed25519", cipher: "aes-256-gcm", category: "HYBRID" },
+    CryptoOption { label: "Hybrid (ML-DSA-87 + Ed25519)", key: "hybrid-mldsa87-ed25519", kem: "ml-kem-1024+x25519", sign: "ml-dsa-87+ed25519", cipher: "aes-256-gcm", category: "HYBRID" },
+    CryptoOption { label: "Hybrid (SLH-DSA + Ed25519)", key: "hybrid-slhdsa-ed25519", kem: "ml-kem-1024+x25519", sign: "slh-dsa-shake-256f+ed25519", cipher: "aes-256-gcm", category: "HYBRID" },
+    // ── Advanced ──
+    CryptoOption { label: "AES-256-GCM + ML-KEM-1024 + ML-DSA-87", key: "advanced-aes-mlkem-mldsa", kem: "ml-kem-1024", sign: "ml-dsa-87", cipher: "aes-256-gcm", category: "ADVANCED" },
+    CryptoOption { label: "XChaCha20-Poly1305 + ML-KEM-1024", key: "advanced-xchacha-mlkem", kem: "ml-kem-1024", sign: "ml-dsa-87", cipher: "xchacha20-poly1305", category: "ADVANCED" },
+    CryptoOption { label: "ChaCha20-Poly1305 + ML-KEM-768 + ML-DSA-65", key: "advanced-chacha-mlkem768", kem: "ml-kem-768", sign: "ml-dsa-65", cipher: "chacha20-poly1305", category: "ADVANCED" },
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  INFRASTRUCTURE DEFINITIONS
+// ═══════════════════════════════════════════════════════════════
+
+struct InfraOption {
+    label: &'static str,
+    key: &'static str,
+    has_docker: bool,
+    has_terraform: bool,
+    has_ansible: bool,
+    has_k8s: bool,
+}
+
+struct InfraCategory {
+    name: &'static str,
+    options: &'static [InfraOption],
+}
+
+const INFRA_CATEGORIES: &[InfraCategory] = &[
+    InfraCategory {
+        name: "Full Automation",
+        options: &[
+            InfraOption { label: "Full Stack (Docker + Terraform + Ansible) [Recommended]", key: "fullstack", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: false },
+            InfraOption { label: "Enterprise Stack (Kubernetes + Terraform + Ansible)", key: "enterprise", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: true },
+            InfraOption { label: "Cloud Native (Terraform + Kubernetes + Helm)", key: "cloud-native", has_docker: true, has_terraform: true, has_ansible: false, has_k8s: true },
+            InfraOption { label: "GitOps (Kubernetes + ArgoCD + Helm)", key: "gitops", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: true },
+        ],
+    },
+    InfraCategory {
+        name: "Containerization",
+        options: &[
+            InfraOption { label: "Docker Only", key: "docker", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Docker Compose", key: "docker-compose", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Podman + Podman Compose", key: "podman", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Containerd / OCI Runtime", key: "containerd", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Kubernetes (Self-Managed)", key: "k8s-self", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: true },
+            InfraOption { label: "K3s (Lightweight Kubernetes)", key: "k3s", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: true },
+            InfraOption { label: "Minikube (Local Kubernetes)", key: "minikube", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: true },
+        ],
+    },
+    InfraCategory {
+        name: "Cloud Infrastructure",
+        options: &[
+            InfraOption { label: "AWS (Terraform + Ansible)", key: "aws", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: false },
+            InfraOption { label: "Microsoft Azure (Terraform + Ansible)", key: "azure", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: false },
+            InfraOption { label: "Google Cloud (Terraform + Ansible)", key: "gcp", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: false },
+            InfraOption { label: "Multi-Cloud (AWS + Azure + GCP)", key: "multi-cloud", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: false },
+            InfraOption { label: "DigitalOcean (Terraform + Ansible)", key: "digitalocean", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: false },
+            InfraOption { label: "OpenStack", key: "openstack", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: false },
+        ],
+    },
+    InfraCategory {
+        name: "Configuration Management",
+        options: &[
+            InfraOption { label: "Ansible Only", key: "ansible-only", has_docker: false, has_terraform: false, has_ansible: true, has_k8s: false },
+            InfraOption { label: "Terraform Only", key: "terraform-only", has_docker: false, has_terraform: true, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Pulumi (Infrastructure as Code)", key: "pulumi", has_docker: false, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "OpenTofu (Infrastructure as Code)", key: "opentofu", has_docker: false, has_terraform: true, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Chef / Puppet", key: "chef-puppet", has_docker: false, has_terraform: false, has_ansible: false, has_k8s: false },
+        ],
+    },
+    InfraCategory {
+        name: "Server Deployment",
+        options: &[
+            InfraOption { label: "Manual (No containers)", key: "manual", has_docker: false, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Linux Bare Metal", key: "bare-metal", has_docker: false, has_terraform: false, has_ansible: true, has_k8s: false },
+            InfraOption { label: "Linux VPS", key: "vps", has_docker: true, has_terraform: false, has_ansible: true, has_k8s: false },
+            InfraOption { label: "Windows Server", key: "windows", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Nginx + Systemd", key: "nginx-systemd", has_docker: false, has_terraform: false, has_ansible: true, has_k8s: false },
+        ],
+    },
+    InfraCategory {
+        name: "Development & Testing",
+        options: &[
+            InfraOption { label: "Local Development Environment", key: "local-dev", has_docker: true, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Vagrant (Virtual Machines)", key: "vagrant", has_docker: false, has_terraform: false, has_ansible: true, has_k8s: false },
+            InfraOption { label: "Multipass (Ubuntu VMs)", key: "multipass", has_docker: false, has_terraform: false, has_ansible: false, has_k8s: false },
+            InfraOption { label: "Hybrid (Local + Cloud)", key: "hybrid", has_docker: true, has_terraform: true, has_ansible: true, has_k8s: false },
+        ],
+    },
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  INTERACTIVE MENU HELPERS
+// ═══════════════════════════════════════════════════════════════
+
+fn select_database() -> anyhow::Result<(String, String, u16, String)> {
+    let theme = ColorfulTheme::default();
+    let cat_names: Vec<&str> = DB_CATEGORIES.iter().map(|c| c.name).collect();
+
+    println!("\n  {}  {}\n", style("DATABASE").cyan().bold(), style("Select your database").dim());
+
+    let cat_idx = Select::with_theme(&theme)
+        .with_prompt("Select database category")
+        .items(&cat_names)
+        .default(0)
+        .interact()?;
+
+    let category = &DB_CATEGORIES[cat_idx];
+    let db_labels: Vec<&str> = category.databases.iter().map(|d| d.label).collect();
+
+    let db_idx = Select::with_theme(&theme)
+        .with_prompt(format!("Select {} database", category.name))
+        .items(&db_labels)
+        .default(0)
+        .interact()?;
+
+    let db = &category.databases[db_idx];
+    Ok((db.key.to_string(), db.driver.to_string(), db.default_port, db.conn_string.to_string()))
+}
+
+fn select_crypto() -> anyhow::Result<(String, String, String, String)> {
+    let theme = ColorfulTheme::default();
+    let categories = ["POST-QUANTUM", "CLASSICAL", "HYBRID", "ADVANCED"];
+
+    println!("\n  {}  {}\n", style("CRYPTOGRAPHY").cyan().bold(), style("Select cryptography mode").dim());
+
+    let cat_idx = Select::with_theme(&theme)
+        .with_prompt("Select cryptography category")
+        .items(&categories)
+        .default(0)
+        .interact()?;
+
+    let selected_cat = categories[cat_idx];
+    let filtered: Vec<&CryptoOption> = CRYPTO_OPTIONS.iter().filter(|c| c.category == selected_cat).collect();
+    let labels: Vec<&str> = filtered.iter().map(|c| c.label).collect();
+
+    let crypto_idx = Select::with_theme(&theme)
+        .with_prompt(format!("Select {} algorithm", selected_cat))
+        .items(&labels)
+        .default(0)
+        .interact()?;
+
+    let crypto = filtered[crypto_idx];
+    Ok((crypto.key.to_string(), crypto.kem.to_string(), crypto.sign.to_string(), crypto.cipher.to_string()))
+}
+
+fn select_infra() -> anyhow::Result<(String, bool, bool, bool, bool)> {
+    let theme = ColorfulTheme::default();
+    let cat_names: Vec<&str> = INFRA_CATEGORIES.iter().map(|c| c.name).collect();
+
+    println!("\n  {}  {}\n", style("INFRASTRUCTURE").cyan().bold(), style("Select infrastructure mode").dim());
+
+    let cat_idx = Select::with_theme(&theme)
+        .with_prompt("Select infrastructure category")
+        .items(&cat_names)
+        .default(0)
+        .interact()?;
+
+    let category = &INFRA_CATEGORIES[cat_idx];
+    let labels: Vec<&str> = category.options.iter().map(|o| o.label).collect();
+
+    let infra_idx = Select::with_theme(&theme)
+        .with_prompt(format!("Select {} mode", category.name))
+        .items(&labels)
+        .default(0)
+        .interact()?;
+
+    let infra = &category.options[infra_idx];
+    Ok((infra.key.to_string(), infra.has_docker, infra.has_terraform, infra.has_ansible, infra.has_k8s))
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MAIN EXECUTE
+// ═══════════════════════════════════════════════════════════════
+
 pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     let project_path = Path::new(name);
 
@@ -21,63 +390,31 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         style(name).green().bold()
     );
 
-    let (db_type, crypto_mode, infra_mode) = if defaults {
-        ("postgres".to_string(), "pqc".to_string(), "fullstack".to_string())
+    // ── Gather configuration ──
+    let (db_type, db_driver, db_port, db_conn_string,
+         crypto_mode, crypto_kem, crypto_sign, crypto_cipher,
+         infra_mode, has_docker, has_terraform, has_ansible, has_k8s) = if defaults {
+        (
+            "postgres".into(), "postgres".into(), 5432u16,
+            "postgres://{user}:{pass}@{host}:{port}/{db}".into(),
+            "pqc-mlkem1024-mldsa87".into(), "ml-kem-1024".into(),
+            "ml-dsa-87".into(), "aes-256-gcm".into(),
+            "fullstack".into(), true, true, true, false,
+        )
     } else {
-        let db_options = vec!["PostgreSQL", "MySQL", "SQLite", "MongoDB"];
-        let db_idx = Select::with_theme(&ColorfulTheme::default())
-            .with_prompt("Select database")
-            .items(&db_options)
-            .default(0)
-            .interact()?;
-        let db_type = match db_idx {
-            0 => "postgres",
-            1 => "mysql",
-            2 => "sqlite",
-            3 => "mongodb",
-            _ => "postgres",
-        };
-
-        let crypto_options = vec![
-            "Post-Quantum (Kyber + Dilithium) [Recommended]",
-            "Argon2id",
-            "Bcrypt",
-            "Scrypt",
-        ];
-        let crypto_idx = Select::with_theme(&ColorfulTheme::default())
-            .with_prompt("Select default password hashing")
-            .items(&crypto_options)
-            .default(0)
-            .interact()?;
-        let crypto_mode = match crypto_idx {
-            0 => "pqc",
-            1 => "argon2",
-            2 => "bcrypt",
-            3 => "scrypt",
-            _ => "pqc",
-        };
-
-        let infra_options = vec![
-            "Full Stack (Docker + Terraform + Ansible) [Recommended]",
-            "Docker Only",
-            "Manual (no containers)",
-        ];
-        let infra_idx = Select::with_theme(&ColorfulTheme::default())
-            .with_prompt("Select infrastructure mode")
-            .items(&infra_options)
-            .default(0)
-            .interact()?;
-        let infra_mode = match infra_idx {
-            0 => "fullstack",
-            1 => "docker",
-            2 => "manual",
-            _ => "fullstack",
-        };
-
-        (db_type.to_string(), crypto_mode.to_string(), infra_mode.to_string())
+        let (db_type, db_driver, db_port, db_conn_string) = select_database()?;
+        let (crypto_mode, crypto_kem, crypto_sign, crypto_cipher) = select_crypto()?;
+        let (infra_mode, has_docker, has_terraform, has_ansible, has_k8s) = select_infra()?;
+        (db_type, db_driver, db_port, db_conn_string,
+         crypto_mode, crypto_kem, crypto_sign, crypto_cipher,
+         infra_mode, has_docker, has_terraform, has_ansible, has_k8s)
     };
 
-    let total_steps: u64 = if infra_mode == "manual" { 12 } else { 15 };
+    let total_steps: u64 = 12
+        + if has_docker { 1 } else { 0 }
+        + if has_terraform { 1 } else { 0 }
+        + if has_ansible { 1 } else { 0 };
+
     let pb = ProgressBar::new(total_steps);
     pb.set_style(
         ProgressStyle::default_bar()
@@ -86,61 +423,22 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
             .progress_chars("█▓░"),
     );
 
-    // ── Step 1: Create Laravel-style directory structure ──
+    // ── Step 1: Create directory structure ──
     pb.set_message("Creating directory structure...");
     let dirs = [
-        // Backend: src/app/ (Laravel's app/)
-        "src/app/http/controllers",
-        "src/app/http/middleware",
-        "src/app/http/requests",
-        "src/app/models",
-        "src/app/services",
-        "src/app/events",
-        "src/app/listeners",
-        "src/app/jobs",
-        "src/app/mail",
-        "src/app/guards",
-        "src/app/policies",
-        "src/app/providers",
-        // Config
-        "src/config",
-        // Routes
-        "src/routes",
-        // Bootstrap
-        "src/bootstrap",
-        // Database (Laravel's database/)
-        "database/migrations",
-        "database/seeders",
-        "database/factories",
-        // Resources (Laravel's resources/)
-        "resources/views",
-        "resources/css",
-        "resources/js",
-        "resources/lang",
-        // Public (Laravel's public/)
-        "public/css",
-        "public/js",
-        "public/images",
-        // Storage (Laravel's storage/)
-        "storage/app/uploads",
-        "storage/logs",
-        "storage/cache",
-        "storage/framework/sessions",
-        "storage/framework/views",
-        // Tests
-        "tests/unit",
-        "tests/integration",
-        "tests/e2e",
-        // Frontend SPA
-        "frontend/src/components",
-        "frontend/src/pages",
-        "frontend/src/layouts",
-        "frontend/src/stores",
-        "frontend/src/hooks",
-        "frontend/src/utils",
-        "frontend/src/types",
-        "frontend/src/assets/css",
-        "frontend/public",
+        "src/app/http/controllers", "src/app/http/middleware", "src/app/http/requests",
+        "src/app/models", "src/app/services", "src/app/events", "src/app/listeners",
+        "src/app/jobs", "src/app/mail", "src/app/guards", "src/app/policies", "src/app/providers",
+        "src/config", "src/routes", "src/bootstrap",
+        "database/migrations", "database/seeders", "database/factories",
+        "resources/views", "resources/css", "resources/js", "resources/lang",
+        "public/css", "public/js", "public/images",
+        "storage/app/uploads", "storage/logs", "storage/cache",
+        "storage/framework/sessions", "storage/framework/views",
+        "tests/unit", "tests/integration", "tests/e2e",
+        "frontend/src/components", "frontend/src/pages", "frontend/src/layouts",
+        "frontend/src/stores", "frontend/src/hooks", "frontend/src/utils",
+        "frontend/src/types", "frontend/src/assets/css", "frontend/public",
     ];
     for dir in &dirs {
         fs::create_dir_all(project_path.join(dir))?;
@@ -156,9 +454,19 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         project_name: name.to_string(),
         crate_name: name.replace('-', "_"),
         db_type: db_type.clone(),
+        db_driver: db_driver.clone(),
+        db_port,
+        db_conn_string: db_conn_string.clone(),
         crypto_mode: crypto_mode.clone(),
+        crypto_kem: crypto_kem.clone(),
+        crypto_sign: crypto_sign.clone(),
+        crypto_cipher: crypto_cipher.clone(),
         app_key,
         infra_mode: infra_mode.clone(),
+        has_docker,
+        has_terraform,
+        has_ansible,
+        has_k8s,
         app_port: 3000,
     };
 
@@ -213,7 +521,6 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         }
         fs::write(&out_path, content)?;
     }
-    // Create .gitkeep files for empty directories
     for dir in &[
         "storage/app/uploads", "storage/logs", "storage/cache",
         "storage/framework/sessions", "storage/framework/views",
@@ -224,7 +531,7 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     pb.inc(1);
 
     // ── Step 8: Docker infrastructure ──
-    if infra_mode != "manual" {
+    if has_docker {
         pb.set_message("Generating Docker configuration...");
         fs::create_dir_all(project_path.join("docker"))?;
         for (template, output) in TemplateEngine::docker_templates() {
@@ -236,54 +543,81 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
             fs::write(&out_path, content)?;
         }
         pb.inc(1);
-
-        if infra_mode == "fullstack" {
-            // Terraform
-            pb.set_message("Generating Terraform infrastructure...");
-            let tf_dirs = [
-                "infra/terraform/modules/networking",
-                "infra/terraform/modules/database",
-                "infra/terraform/modules/app",
-            ];
-            for d in &tf_dirs {
-                fs::create_dir_all(project_path.join(d))?;
-            }
-            for (template, output) in TemplateEngine::terraform_templates() {
-                let content = engine.render(template, &data)?;
-                let out_path = project_path.join(output);
-                if let Some(parent) = out_path.parent() {
-                    fs::create_dir_all(parent)?;
-                }
-                fs::write(&out_path, content)?;
-            }
-            pb.inc(1);
-
-            // Ansible
-            pb.set_message("Generating Ansible playbooks...");
-            let ansible_dirs = [
-                "infra/ansible/inventory",
-                "infra/ansible/group_vars",
-                "infra/ansible/roles/security/tasks",
-                "infra/ansible/roles/app/tasks",
-                "infra/ansible/roles/database/tasks",
-                "infra/ansible/roles/monitoring/tasks",
-            ];
-            for d in &ansible_dirs {
-                fs::create_dir_all(project_path.join(d))?;
-            }
-            for (template, output) in TemplateEngine::ansible_templates() {
-                let content = engine.render(template, &data)?;
-                let out_path = project_path.join(output);
-                if let Some(parent) = out_path.parent() {
-                    fs::create_dir_all(parent)?;
-                }
-                fs::write(&out_path, content)?;
-            }
-            pb.inc(1);
-        }
     }
 
-    // ── Step 9: Initialize git ──
+    // ── Step 9: Terraform ──
+    if has_terraform {
+        pb.set_message("Generating Terraform infrastructure...");
+        let tf_dirs = [
+            "infra/terraform/modules/networking",
+            "infra/terraform/modules/database",
+            "infra/terraform/modules/app",
+        ];
+        for d in &tf_dirs {
+            fs::create_dir_all(project_path.join(d))?;
+        }
+        for (template, output) in TemplateEngine::terraform_templates() {
+            let content = engine.render(template, &data)?;
+            let out_path = project_path.join(output);
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&out_path, content)?;
+        }
+        pb.inc(1);
+    }
+
+    // ── Step 10: Ansible ──
+    if has_ansible {
+        pb.set_message("Generating Ansible playbooks...");
+        let ansible_dirs = [
+            "infra/ansible/inventory", "infra/ansible/group_vars",
+            "infra/ansible/roles/security/tasks", "infra/ansible/roles/app/tasks",
+            "infra/ansible/roles/database/tasks", "infra/ansible/roles/monitoring/tasks",
+        ];
+        for d in &ansible_dirs {
+            fs::create_dir_all(project_path.join(d))?;
+        }
+        for (template, output) in TemplateEngine::ansible_templates() {
+            let content = engine.render(template, &data)?;
+            let out_path = project_path.join(output);
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&out_path, content)?;
+        }
+        pb.inc(1);
+    }
+
+    // ── Step 11: Kubernetes ──
+    if has_k8s {
+        pb.set_message("Generating Kubernetes manifests...");
+        let k8s_dirs = ["k8s/base", "k8s/overlays/dev", "k8s/overlays/prod"];
+        for d in &k8s_dirs {
+            fs::create_dir_all(project_path.join(d))?;
+        }
+        // K8s manifests are generated inline since we don't have templates yet
+        let deployment = format!(
+            "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {}\n  labels:\n    app: {}\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: {}\n  template:\n    metadata:\n      labels:\n        app: {}\n    spec:\n      containers:\n      - name: {}\n        image: {}:latest\n        ports:\n        - containerPort: {}\n        env:\n        - name: SYNTARA_ENV\n          value: production\n",
+            name, name, name, name, name, name, data.app_port
+        );
+        fs::write(project_path.join("k8s/base/deployment.yaml"), &deployment)?;
+
+        let service = format!(
+            "apiVersion: v1\nkind: Service\nmetadata:\n  name: {}\nspec:\n  selector:\n    app: {}\n  ports:\n  - port: 80\n    targetPort: {}\n  type: ClusterIP\n",
+            name, name, data.app_port
+        );
+        fs::write(project_path.join("k8s/base/service.yaml"), &service)?;
+
+        let kustomization = format!(
+            "apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - deployment.yaml\n  - service.yaml\ncommonLabels:\n  app: {}\n",
+            name
+        );
+        fs::write(project_path.join("k8s/base/kustomization.yaml"), &kustomization)?;
+    }
+    pb.inc(1);
+
+    // ── Step 12: Initialize git ──
     pb.set_message("Initializing git repository...");
     let _ = Command::new("git")
         .arg("init")
@@ -291,7 +625,7 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         .output();
     pb.inc(1);
 
-    // ── Step 10: Finalize ──
+    // ── Step 13: Finalize ──
     pb.set_message("Finalizing...");
     fs::write(
         project_path.join(".env.example"),
@@ -301,18 +635,27 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
 
     pb.finish_and_clear();
 
-    // ── Success output ──
+    // ═══════════════════════════════════════════════════════════
+    //  SUCCESS OUTPUT
+    // ═══════════════════════════════════════════════════════════
+
     println!();
     println!(
         "  {} Project {} created successfully!\n",
         style("✅").green().bold(),
         style(name).green().bold()
     );
+
     println!("  {}  Configuration:", style("⚙").cyan());
-    println!("     Database:       {}", style(&db_type).cyan());
+    println!("     Database:       {} ({})", style(&db_type).cyan(), style(&db_driver).dim());
     println!("     Crypto:         {}", style(&crypto_mode).cyan());
+    println!("       KEM:          {}", style(&crypto_kem).dim());
+    println!("       Signature:    {}", style(&crypto_sign).dim());
+    println!("       Cipher:       {}", style(&crypto_cipher).dim());
     println!("     Infrastructure: {}", style(&infra_mode).cyan());
+    if has_k8s { println!("       Kubernetes:   {}", style("enabled").green()); }
     println!();
+
     println!("  {}  Project Structure:", style("📁").cyan());
     println!("     src/app/           Application code (controllers, models, services)");
     println!("     src/config/        Configuration files");
@@ -324,22 +667,21 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     println!("     storage/           Logs, cache, uploads");
     println!("     tests/             Unit, integration, e2e tests");
     println!("     frontend/          SPA frontend (Vite-powered)");
-    if infra_mode != "manual" {
-        println!("     docker/            Docker configuration");
-    }
-    if infra_mode == "fullstack" {
-        println!("     infra/terraform/   AWS infrastructure");
-        println!("     infra/ansible/     Server provisioning");
-    }
+    if has_docker     { println!("     docker/            Docker configuration"); }
+    if has_terraform  { println!("     infra/terraform/   Cloud infrastructure"); }
+    if has_ansible    { println!("     infra/ansible/     Server provisioning"); }
+    if has_k8s        { println!("     k8s/               Kubernetes manifests"); }
     println!();
+
     println!("  {}  Get started:", style("🚀").cyan());
     println!("     cd {}", name);
-    if infra_mode != "manual" {
+    if has_docker {
         println!("     make dev                              Start with Docker (hot reload)");
     }
     println!("     syntara serve                         Start dev server");
     println!("     cd frontend && npm install && npm run dev   Start frontend");
     println!();
+
     println!("  {}  Generate code:", style("🔧").cyan());
     println!("     syntara generate controller <name>    app/http/controllers/");
     println!("     syntara generate model <name>         app/models/");

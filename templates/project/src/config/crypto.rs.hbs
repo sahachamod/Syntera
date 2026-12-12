@@ -2,18 +2,20 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CryptoConfig {
-    pub default_hasher: String,
-    pub pqc_enabled: bool,
-    pub encryption: String,
+    pub mode: String,
+    pub kem: String,
+    pub sign: String,
+    pub cipher: String,
     pub key_rotation_days: u32,
 }
 
 impl Default for CryptoConfig {
     fn default() -> Self {
         Self {
-            default_hasher: "{{crypto_mode}}".into(),
-            pqc_enabled: {{#if (eq crypto_mode "pqc")}}true{{else}}false{{/if}},
-            encryption: "aes-256-gcm".into(),
+            mode: "{{crypto_mode}}".into(),
+            kem: "{{crypto_kem}}".into(),
+            sign: "{{crypto_sign}}".into(),
+            cipher: "{{crypto_cipher}}".into(),
             key_rotation_days: 90,
         }
     }

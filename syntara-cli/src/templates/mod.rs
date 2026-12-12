@@ -33,11 +33,25 @@ pub struct TemplateEngine<'a> {
 pub struct ProjectData {
     pub project_name: String,
     pub crate_name: String,
+    // Database
     pub db_type: String,
+    pub db_driver: String,
+    pub db_port: u16,
+    pub db_conn_string: String,
+    // Cryptography
     pub crypto_mode: String,
+    pub crypto_kem: String,
+    pub crypto_sign: String,
+    pub crypto_cipher: String,
+    // App
     pub app_key: String,
-    pub infra_mode: String,
     pub app_port: u16,
+    // Infrastructure
+    pub infra_mode: String,
+    pub has_docker: bool,
+    pub has_terraform: bool,
+    pub has_ansible: bool,
+    pub has_k8s: bool,
 }
 
 #[derive(Serialize)]
