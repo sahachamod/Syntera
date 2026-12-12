@@ -733,7 +733,23 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     pb.set_message("Finalizing...");
     let env_content = fs::read_to_string(project_path.join(".env"))
         .with_context(|| format!("Failed to read {}", project_path.join(".env").display()))?;
-    fs::write(project_path.join(".env.example"), env_content)
+    let env_example: String = env_content
+        .lines()
+        .map(|line| {
+            if let Some(key) = line.split('=').next() {
+                match key {
+                    "APP_KEY" | "JWT_SECRET" | "SESSION_SECRET" | "CSRF_SECRET" => {
+                        format!("{}=", key)
+                    }
+                    _ => line.to_string(),
+                }
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    fs::write(project_path.join(".env.example"), env_example)
         .with_context(|| format!("Failed to write {}", project_path.join(".env.example").display()))?;
     pb.inc(1);
 
