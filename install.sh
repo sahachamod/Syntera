@@ -2,227 +2,250 @@
 set -e
 
 # ═══════════════════════════════════════════════════════════════
-#  Syntara Framework — Complete Installer
+#  Syntara Framework — Universal Installer
 #
-#  One line to install everything:
-#    curl -sSf https://raw.githubusercontent.com/sahachamod/Syntera/main/install.sh | sh
-#
-#  What it does:
-#    1. Installs Rust toolchain (if not installed)
-#    2. Installs Syntara CLI (pre-built binary or from source)
-#    3. Verifies installation
-#    4. Ready to run: syntara new my-app
+#  curl -sSf https://raw.githubusercontent.com/sahachamod/Syntera/main/install.sh | sh
 # ═══════════════════════════════════════════════════════════════
 
 REPO="sahachamod/Syntera"
 BINARY="syntara"
-INSTALL_DIR="${SYNTARA_INSTALL_DIR:-/usr/local/bin}"
 
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[0;33m'
 CYAN='\033[0;36m'
+MAGENTA='\033[0;35m'
 DIM='\033[2m'
 BOLD='\033[1m'
 NC='\033[0m'
 
-info()  { printf "  ${CYAN}${BOLD}info${NC}   %s\n" "$1"; }
-ok()    { printf "  ${GREEN}${BOLD}  ok${NC}   %s\n" "$1"; }
-warn()  { printf "  ${YELLOW}${BOLD}warn${NC}   %s\n" "$1"; }
-err()   { printf "  ${RED}${BOLD}error${NC}  %s\n" "$1" >&2; exit 1; }
-step()  { printf "\n  ${CYAN}${BOLD}[$1/$TOTAL_STEPS]${NC} %s\n" "$2"; }
-
-TOTAL_STEPS=3
+info()  { printf "  ${CYAN}${BOLD}  ▸${NC}  %s\n" "$1"; }
+ok()    { printf "  ${GREEN}${BOLD}  ✓${NC}  %s\n" "$1"; }
+warn()  { printf "  ${YELLOW}${BOLD}  !${NC}  %s\n" "$1"; }
+err()   { printf "  ${RED}${BOLD}  ✗${NC}  %s\n" "$1" >&2; exit 1; }
 
 # ═══════════════════════════════════════════════════════════════
-#  STEP 1: Ensure Rust is installed
+#  BANNER
 # ═══════════════════════════════════════════════════════════════
 
-ensure_rust() {
-    step 1 "Checking Rust toolchain..."
-
-    if command -v rustc >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
-        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
-        ok "Rust ${RUST_VERSION} already installed"
-        return 0
-    fi
-
-    info "Rust not found — installing via rustup..."
-
-    if command -v curl >/dev/null 2>&1; then
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet
-    elif command -v wget >/dev/null 2>&1; then
-        wget -qO- https://sh.rustup.rs | sh -s -- -y --quiet
-    else
-        err "curl or wget is required to install Rust"
-    fi
-
-    # Source the cargo env so we can use it immediately
-    if [ -f "$HOME/.cargo/env" ]; then
-        . "$HOME/.cargo/env"
-    elif [ -f "$HOME/.cargo/bin/cargo" ]; then
-        export PATH="$HOME/.cargo/bin:$PATH"
-    fi
-
-    if ! command -v cargo >/dev/null 2>&1; then
-        err "Rust installation completed but cargo not found in PATH.\n\n  Please run:\n    source \$HOME/.cargo/env\n  Then re-run this installer."
-    fi
-
-    RUST_VERSION=$(rustc --version | cut -d' ' -f2)
-    ok "Rust ${RUST_VERSION} installed successfully"
+show_banner() {
+    printf "\n"
+    printf "  ${MAGENTA}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}\n"
+    printf "  ${MAGENTA}${BOLD}║${NC}                                                           ${MAGENTA}${BOLD}║${NC}\n"
+    printf "  ${MAGENTA}${BOLD}║${NC}   ${BOLD}⚡ S Y N T A R A${NC}                                       ${MAGENTA}${BOLD}║${NC}\n"
+    printf "  ${MAGENTA}${BOLD}║${NC}                                                           ${MAGENTA}${BOLD}║${NC}\n"
+    printf "  ${MAGENTA}${BOLD}║${NC}   ${CYAN}Quantum-grade security. Zero-config velocity.${NC}          ${MAGENTA}${BOLD}║${NC}\n"
+    printf "  ${MAGENTA}${BOLD}║${NC}   ${DIM}The framework that ships before they can crack it.${NC}      ${MAGENTA}${BOLD}║${NC}\n"
+    printf "  ${MAGENTA}${BOLD}║${NC}                                                           ${MAGENTA}${BOLD}║${NC}\n"
+    printf "  ${MAGENTA}${BOLD}╚═══════════════════════════════════════════════════════════╝${NC}\n"
+    printf "\n"
 }
 
 # ═══════════════════════════════════════════════════════════════
-#  STEP 2: Install Syntara CLI
+#  PLATFORM SELECTION
 # ═══════════════════════════════════════════════════════════════
 
-detect_target() {
-    OS="$(uname -s)"
-    ARCH="$(uname -m)"
+select_platform() {
+    printf "  ${BOLD}Select your platform:${NC}\n\n"
+    printf "    ${CYAN}1${NC})  Linux   ${DIM}(Ubuntu, Debian, Fedora, Arch, RHEL, etc.)${NC}\n"
+    printf "    ${CYAN}2${NC})  Windows ${DIM}(Windows 10/11 — generates PowerShell setup)${NC}\n"
+    printf "\n"
 
-    case "$OS" in
-        Linux)
-            case "$ARCH" in
-                x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
-                aarch64) TARGET="aarch64-unknown-linux-gnu" ;;
-                *)       TARGET="" ;;
-            esac
+    printf "  ${BOLD}Enter choice [1/2]: ${NC}"
+    read -r PLATFORM_CHOICE
+
+    case "$PLATFORM_CHOICE" in
+        1|linux|Linux|LINUX|"")
+            PLATFORM="linux"
             ;;
-        Darwin)
-            case "$ARCH" in
-                x86_64)  TARGET="x86_64-apple-darwin" ;;
-                arm64)   TARGET="aarch64-apple-darwin" ;;
-                *)       TARGET="" ;;
-            esac
-            ;;
-        MINGW*|MSYS*|CYGWIN*)
-            TARGET="x86_64-pc-windows-msvc"
+        2|windows|Windows|WINDOWS)
+            PLATFORM="windows"
             ;;
         *)
-            TARGET=""
+            err "Invalid choice. Please run again and select 1 or 2."
             ;;
     esac
 }
 
-try_binary_install() {
-    detect_target
+# ═══════════════════════════════════════════════════════════════
+#  LINUX INSTALLATION
+# ═══════════════════════════════════════════════════════════════
 
-    if [ -z "$TARGET" ]; then
-        return 1
-    fi
+install_linux() {
+    printf "\n  ${CYAN}${BOLD}━━━ Linux Setup ━━━${NC}\n\n"
 
-    # Check if a release exists
-    if command -v curl >/dev/null 2>&1; then
-        VERSION=$(curl -sSf "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/' || true)
-    elif command -v wget >/dev/null 2>&1; then
-        VERSION=$(wget -qO- "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/' || true)
-    fi
+    # ── Step 1: System dependencies ──
+    info "Checking system dependencies..."
 
-    if [ -z "$VERSION" ]; then
-        return 1
-    fi
-
-    ARCHIVE_EXT="tar.gz"
-    if echo "$TARGET" | grep -q "windows"; then
-        ARCHIVE_EXT="zip"
-    fi
-
-    URL="https://github.com/${REPO}/releases/download/${VERSION}/${BINARY}-${TARGET}.${ARCHIVE_EXT}"
-    TMPDIR=$(mktemp -d)
-    ARCHIVE="${TMPDIR}/${BINARY}.${ARCHIVE_EXT}"
-
-    info "Downloading Syntara ${VERSION} for ${TARGET}..."
-
-    DOWNLOAD_OK=true
-    if command -v curl >/dev/null 2>&1; then
-        curl -sSfL "$URL" -o "$ARCHIVE" 2>/dev/null || DOWNLOAD_OK=false
+    if command -v apt-get >/dev/null 2>&1; then
+        PKG_MGR="apt"
+        info "Detected: Debian/Ubuntu (apt)"
+        if ! command -v gcc >/dev/null 2>&1 || ! command -v pkg-config >/dev/null 2>&1; then
+            info "Installing build essentials..."
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq build-essential pkg-config libssl-dev curl git >/dev/null 2>&1
+            ok "System packages installed"
+        else
+            ok "System dependencies already present"
+        fi
+    elif command -v dnf >/dev/null 2>&1; then
+        PKG_MGR="dnf"
+        info "Detected: Fedora/RHEL (dnf)"
+        if ! command -v gcc >/dev/null 2>&1; then
+            info "Installing build essentials..."
+            sudo dnf groupinstall -y "Development Tools" >/dev/null 2>&1
+            sudo dnf install -y openssl-devel pkg-config curl git >/dev/null 2>&1
+            ok "System packages installed"
+        else
+            ok "System dependencies already present"
+        fi
+    elif command -v pacman >/dev/null 2>&1; then
+        PKG_MGR="pacman"
+        info "Detected: Arch Linux (pacman)"
+        if ! command -v gcc >/dev/null 2>&1; then
+            info "Installing build essentials..."
+            sudo pacman -Syu --noconfirm base-devel openssl pkg-config curl git >/dev/null 2>&1
+            ok "System packages installed"
+        else
+            ok "System dependencies already present"
+        fi
+    elif command -v yum >/dev/null 2>&1; then
+        PKG_MGR="yum"
+        info "Detected: CentOS/RHEL (yum)"
+        if ! command -v gcc >/dev/null 2>&1; then
+            info "Installing build essentials..."
+            sudo yum groupinstall -y "Development Tools" >/dev/null 2>&1
+            sudo yum install -y openssl-devel pkg-config curl git >/dev/null 2>&1
+            ok "System packages installed"
+        else
+            ok "System dependencies already present"
+        fi
+    elif command -v zypper >/dev/null 2>&1; then
+        PKG_MGR="zypper"
+        info "Detected: openSUSE (zypper)"
+        if ! command -v gcc >/dev/null 2>&1; then
+            info "Installing build essentials..."
+            sudo zypper install -y -t pattern devel_basis >/dev/null 2>&1
+            sudo zypper install -y libopenssl-devel pkg-config curl git >/dev/null 2>&1
+            ok "System packages installed"
+        else
+            ok "System dependencies already present"
+        fi
+    elif command -v apk >/dev/null 2>&1; then
+        PKG_MGR="apk"
+        info "Detected: Alpine Linux (apk)"
+        if ! command -v gcc >/dev/null 2>&1; then
+            info "Installing build essentials..."
+            sudo apk add build-base openssl-dev pkgconfig curl git >/dev/null 2>&1
+            ok "System packages installed"
+        else
+            ok "System dependencies already present"
+        fi
     else
-        wget -q "$URL" -O "$ARCHIVE" 2>/dev/null || DOWNLOAD_OK=false
+        warn "Unknown package manager — make sure gcc, openssl-dev, pkg-config, curl, git are installed"
     fi
 
-    if [ "$DOWNLOAD_OK" = false ]; then
-        rm -rf "$TMPDIR"
-        return 1
-    fi
+    # ── Step 2: Rust ──
+    info "Checking Rust toolchain..."
 
-    info "Extracting..."
-
-    if [ "$ARCHIVE_EXT" = "tar.gz" ]; then
-        tar xzf "$ARCHIVE" -C "$TMPDIR"
+    if command -v rustc >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
+        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
+        ok "Rust ${RUST_VERSION} already installed"
     else
-        unzip -q "$ARCHIVE" -d "$TMPDIR"
+        info "Installing Rust via rustup..."
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet 2>/dev/null
+        if [ -f "$HOME/.cargo/env" ]; then
+            . "$HOME/.cargo/env"
+        fi
+        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
+        ok "Rust ${RUST_VERSION} installed"
     fi
 
-    info "Installing to ${INSTALL_DIR}..."
+    # ── Step 3: Install Syntara CLI ──
+    info "Installing Syntara CLI..."
 
-    if [ -w "$INSTALL_DIR" ]; then
-        mv "${TMPDIR}/${BINARY}" "${INSTALL_DIR}/${BINARY}"
-        chmod +x "${INSTALL_DIR}/${BINARY}"
-    else
-        sudo mv "${TMPDIR}/${BINARY}" "${INSTALL_DIR}/${BINARY}"
-        sudo chmod +x "${INSTALL_DIR}/${BINARY}"
-    fi
-
-    rm -rf "$TMPDIR"
-    ok "Syntara CLI ${VERSION} installed (pre-built binary)"
-    return 0
-}
-
-install_from_source() {
-    info "Building from source (this takes 1-2 minutes)..."
-    cargo install --git "https://github.com/${REPO}.git" syntara-cli --force 2>&1 | while IFS= read -r line; do
-        case "$line" in
-            *Compiling*) printf "  ${DIM}  ...  %s${NC}\n" "$line" ;;
-        esac
-    done
-    ok "Syntara CLI installed from source"
-}
-
-install_syntara() {
-    step 2 "Installing Syntara CLI..."
-
-    # Already installed?
     if command -v syntara >/dev/null 2>&1; then
-        CURRENT=$(syntara --version 2>/dev/null || echo "unknown")
-        ok "Syntara CLI already installed (${CURRENT})"
-        warn "To upgrade, run: cargo install --git https://github.com/${REPO}.git syntara-cli --force"
-        return 0
-    fi
+        ok "Syntara CLI already installed"
+    else
+        # Try pre-built binary
+        INSTALLED_BINARY=false
+        ARCH="$(uname -m)"
+        case "$ARCH" in
+            x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
+            aarch64) TARGET="aarch64-unknown-linux-gnu" ;;
+            *)       TARGET="" ;;
+        esac
 
-    # Try pre-built binary first (fast, no compile needed)
-    if try_binary_install; then
-        return 0
-    fi
+        if [ -n "$TARGET" ]; then
+            VERSION=$(curl -sSf "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/' || true)
+            if [ -n "$VERSION" ]; then
+                URL="https://github.com/${REPO}/releases/download/${VERSION}/${BINARY}-${TARGET}.tar.gz"
+                TMPDIR=$(mktemp -d)
+                if curl -sSfL "$URL" -o "${TMPDIR}/syntara.tar.gz" 2>/dev/null; then
+                    tar xzf "${TMPDIR}/syntara.tar.gz" -C "$TMPDIR"
+                    if [ -w "/usr/local/bin" ]; then
+                        mv "${TMPDIR}/${BINARY}" "/usr/local/bin/${BINARY}"
+                    else
+                        sudo mv "${TMPDIR}/${BINARY}" "/usr/local/bin/${BINARY}"
+                        sudo chmod +x "/usr/local/bin/${BINARY}"
+                    fi
+                    rm -rf "$TMPDIR"
+                    INSTALLED_BINARY=true
+                    ok "Syntara CLI ${VERSION} installed (pre-built binary)"
+                fi
+            fi
+        fi
 
-    # Fallback: build from source
-    info "No pre-built binary available — building from source..."
-    install_from_source
-}
-
-# ═══════════════════════════════════════════════════════════════
-#  STEP 3: Verify
-# ═══════════════════════════════════════════════════════════════
-
-verify_install() {
-    step 3 "Verifying installation..."
-
-    # Check cargo bin path
-    if ! command -v syntara >/dev/null 2>&1; then
-        if [ -f "$HOME/.cargo/bin/syntara" ]; then
-            export PATH="$HOME/.cargo/bin:$PATH"
+        if [ "$INSTALLED_BINARY" = false ]; then
+            info "Building from source (this takes 1-2 minutes)..."
+            cargo install --git "https://github.com/${REPO}.git" syntara-cli --force 2>/dev/null
+            ok "Syntara CLI installed from source"
         fi
     fi
 
-    if command -v syntara >/dev/null 2>&1; then
-        SYNTARA_VERSION=$(syntara --version 2>/dev/null || echo "installed")
-        ok "syntara is available in PATH (${SYNTARA_VERSION})"
+    # ── Step 4: Set up environment variables ──
+    info "Setting up environment variables..."
+
+    SHELL_NAME=$(basename "$SHELL" 2>/dev/null || echo "bash")
+    case "$SHELL_NAME" in
+        zsh)  PROFILE="$HOME/.zshrc" ;;
+        fish) PROFILE="$HOME/.config/fish/config.fish" ;;
+        *)    PROFILE="$HOME/.bashrc" ;;
+    esac
+
+    SYNTARA_ENV_BLOCK='
+# ── Syntara Framework ──
+export PATH="$HOME/.cargo/bin:$PATH"
+export SYNTARA_HOME="$HOME/.syntara"
+export SYNTARA_ENV="development"
+'
+
+    if [ -f "$PROFILE" ] && grep -q "SYNTARA_HOME" "$PROFILE" 2>/dev/null; then
+        ok "Environment variables already configured in ${PROFILE}"
     else
-        warn "syntara installed but not in PATH"
-        info "Add this to your shell profile (~/.bashrc, ~/.zshrc, etc.):"
-        printf "\n    ${CYAN}export PATH=\"\$HOME/.cargo/bin:\$PATH\"${NC}\n\n"
-        info "Then restart your terminal or run:"
-        printf "\n    ${CYAN}source \$HOME/.cargo/env${NC}\n\n"
+        printf "%s\n" "$SYNTARA_ENV_BLOCK" >> "$PROFILE"
+        ok "Environment variables added to ${PROFILE}"
+    fi
+
+    # Also set for current session
+    export PATH="$HOME/.cargo/bin:$PATH"
+    export SYNTARA_HOME="$HOME/.syntara"
+    export SYNTARA_ENV="development"
+
+    # Create SYNTARA_HOME directory
+    mkdir -p "$HOME/.syntara"
+
+    # ── Step 5: Verify ──
+    info "Verifying installation..."
+
+    if command -v syntara >/dev/null 2>&1; then
+        ok "syntara CLI is ready"
+    elif [ -f "$HOME/.cargo/bin/syntara" ]; then
+        ok "syntara installed at ~/.cargo/bin/syntara"
+        warn "Run 'source ${PROFILE}' to load PATH, then try 'syntara --version'"
+    else
+        warn "syntara not found in PATH — try opening a new terminal"
     fi
 
     if command -v rustc >/dev/null 2>&1; then
@@ -231,6 +254,223 @@ verify_install() {
     if command -v cargo >/dev/null 2>&1; then
         ok "cargo $(cargo --version | cut -d' ' -f2)"
     fi
+
+    printf "\n"
+    printf "  ${GREEN}${BOLD}  ✓  Linux setup complete!${NC}\n"
+    printf "\n"
+    printf "  ${BOLD}Get started:${NC}\n"
+    printf "    ${CYAN}source ${PROFILE}${NC}\n"
+    printf "    ${CYAN}syntara new my-app${NC}\n"
+    printf "    ${CYAN}cd my-app && syntara serve${NC}\n"
+    printf "\n"
+}
+
+# ═══════════════════════════════════════════════════════════════
+#  WINDOWS INSTALLATION
+# ═══════════════════════════════════════════════════════════════
+
+install_windows() {
+    printf "\n  ${CYAN}${BOLD}━━━ Windows Setup ━━━${NC}\n\n"
+
+    info "Generating PowerShell installer..."
+
+    # Create the PowerShell script
+    PS_SCRIPT="$HOME/syntara-install.ps1"
+
+    cat > "$PS_SCRIPT" << 'POWERSHELL_EOF'
+# ═══════════════════════════════════════════════════════════════
+#  Syntara Framework — Windows Installer
+#  Run: powershell -ExecutionPolicy Bypass -File syntara-install.ps1
+# ═══════════════════════════════════════════════════════════════
+
+$ErrorActionPreference = "Stop"
+
+Write-Host ""
+Write-Host "  ╔═══════════════════════════════════════════════════════════╗" -ForegroundColor Magenta
+Write-Host "  ║                                                           ║" -ForegroundColor Magenta
+Write-Host "  ║   ⚡ S Y N T A R A                                       ║" -ForegroundColor Magenta
+Write-Host "  ║                                                           ║" -ForegroundColor Magenta
+Write-Host "  ║   Quantum-grade security. Zero-config velocity.          ║" -ForegroundColor Magenta
+Write-Host "  ║   The framework that ships before they can crack it.     ║" -ForegroundColor Magenta
+Write-Host "  ║                                                           ║" -ForegroundColor Magenta
+Write-Host "  ╚═══════════════════════════════════════════════════════════╝" -ForegroundColor Magenta
+Write-Host ""
+
+function Write-Step($msg) { Write-Host "  ▸  $msg" -ForegroundColor Cyan }
+function Write-Ok($msg)   { Write-Host "  ✓  $msg" -ForegroundColor Green }
+function Write-Warn($msg) { Write-Host "  !  $msg" -ForegroundColor Yellow }
+
+# ── Step 1: Install Visual Studio Build Tools ──
+Write-Step "Checking C++ build tools..."
+
+$hasVS = $false
+$vsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+if (Test-Path $vsWhere) {
+    $vsInstalls = & $vsWhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if ($vsInstalls) { $hasVS = $true }
+}
+
+if (-not $hasVS) {
+    Write-Step "Installing Visual Studio Build Tools (this may take a few minutes)..."
+    Write-Warn "If prompted, allow the installer to run."
+
+    $installerUrl = "https://aka.ms/vs/17/release/vs_BuildTools.exe"
+    $installerPath = "$env:TEMP\vs_BuildTools.exe"
+
+    Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath
+    Start-Process -FilePath $installerPath -ArgumentList `
+        "--quiet", "--wait", "--norestart", `
+        "--add", "Microsoft.VisualStudio.Workload.VCTools", `
+        "--includeRecommended" -Wait
+
+    Remove-Item $installerPath -Force
+    Write-Ok "Visual Studio Build Tools installed"
+} else {
+    Write-Ok "C++ build tools already installed"
+}
+
+# ── Step 2: Install Rust ──
+Write-Step "Checking Rust toolchain..."
+
+$rustc = Get-Command rustc -ErrorAction SilentlyContinue
+if ($rustc) {
+    $rustVersion = & rustc --version
+    Write-Ok "Rust already installed ($rustVersion)"
+} else {
+    Write-Step "Installing Rust via rustup..."
+
+    $rustupUrl = "https://win.rustup.rs/x86_64"
+    $rustupPath = "$env:TEMP\rustup-init.exe"
+
+    Invoke-WebRequest -Uri $rustupUrl -OutFile $rustupPath
+    Start-Process -FilePath $rustupPath -ArgumentList "-y", "--quiet" -Wait
+    Remove-Item $rustupPath -Force
+
+    # Add to current session PATH
+    $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+
+    $rustVersion = & rustc --version
+    Write-Ok "Rust installed ($rustVersion)"
+}
+
+# ── Step 3: Install Syntara CLI ──
+Write-Step "Installing Syntara CLI..."
+
+$syntara = Get-Command syntara -ErrorAction SilentlyContinue
+if ($syntara) {
+    Write-Ok "Syntara CLI already installed"
+} else {
+    # Try pre-built binary
+    $installed = $false
+    try {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/sahachamod/Syntera/releases/latest" -ErrorAction SilentlyContinue
+        if ($release.tag_name) {
+            $version = $release.tag_name
+            $url = "https://github.com/sahachamod/Syntera/releases/download/$version/syntara-x86_64-pc-windows-msvc.zip"
+            $zipPath = "$env:TEMP\syntara.zip"
+            $extractPath = "$env:TEMP\syntara-extract"
+
+            Invoke-WebRequest -Uri $url -OutFile $zipPath -ErrorAction Stop
+            Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
+
+            $cargobin = "$env:USERPROFILE\.cargo\bin"
+            if (-not (Test-Path $cargobin)) { New-Item -ItemType Directory -Path $cargobin -Force | Out-Null }
+
+            Copy-Item "$extractPath\syntara.exe" "$cargobin\syntara.exe" -Force
+
+            Remove-Item $zipPath -Force
+            Remove-Item $extractPath -Recurse -Force
+
+            $installed = $true
+            Write-Ok "Syntara CLI $version installed (pre-built binary)"
+        }
+    } catch {
+        $installed = $false
+    }
+
+    if (-not $installed) {
+        Write-Step "Building from source (this takes 1-2 minutes)..."
+        & cargo install --git "https://github.com/sahachamod/Syntera.git" syntara-cli --force
+        Write-Ok "Syntara CLI installed from source"
+    }
+}
+
+# ── Step 4: Set up environment variables ──
+Write-Step "Setting up environment variables..."
+
+$cargobin = "$env:USERPROFILE\.cargo\bin"
+$syntaraHome = "$env:USERPROFILE\.syntara"
+
+# SYNTARA_HOME
+$currentHome = [Environment]::GetEnvironmentVariable("SYNTARA_HOME", "User")
+if (-not $currentHome) {
+    [Environment]::SetEnvironmentVariable("SYNTARA_HOME", $syntaraHome, "User")
+    $env:SYNTARA_HOME = $syntaraHome
+    Write-Ok "SYNTARA_HOME set to $syntaraHome"
+} else {
+    Write-Ok "SYNTARA_HOME already set"
+}
+
+# SYNTARA_ENV
+$currentEnv = [Environment]::GetEnvironmentVariable("SYNTARA_ENV", "User")
+if (-not $currentEnv) {
+    [Environment]::SetEnvironmentVariable("SYNTARA_ENV", "development", "User")
+    $env:SYNTARA_ENV = "development"
+    Write-Ok "SYNTARA_ENV set to development"
+} else {
+    Write-Ok "SYNTARA_ENV already set"
+}
+
+# Ensure cargo bin is in PATH
+$userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
+if ($userPath -notlike "*\.cargo\bin*") {
+    [Environment]::SetEnvironmentVariable("PATH", "$cargobin;$userPath", "User")
+    $env:PATH = "$cargobin;$env:PATH"
+    Write-Ok "Added cargo bin to PATH"
+} else {
+    Write-Ok "Cargo bin already in PATH"
+}
+
+# Create SYNTARA_HOME directory
+if (-not (Test-Path $syntaraHome)) {
+    New-Item -ItemType Directory -Path $syntaraHome -Force | Out-Null
+}
+
+# ── Step 5: Verify ──
+Write-Step "Verifying installation..."
+
+$env:PATH = "$cargobin;$env:PATH"
+
+try {
+    $version = & syntara --version 2>&1
+    Write-Ok "syntara CLI is ready ($version)"
+} catch {
+    Write-Warn "syntara installed — restart your terminal to use it"
+}
+
+Write-Ok "rustc $(& rustc --version)"
+Write-Ok "cargo $(& cargo --version)"
+
+Write-Host ""
+Write-Host "  ✓  Windows setup complete!" -ForegroundColor Green
+Write-Host ""
+Write-Host "  Get started (open a NEW terminal first):" -ForegroundColor White
+Write-Host "    syntara new my-app" -ForegroundColor Cyan
+Write-Host "    cd my-app" -ForegroundColor Cyan
+Write-Host "    syntara serve" -ForegroundColor Cyan
+Write-Host ""
+POWERSHELL_EOF
+
+    ok "PowerShell installer saved to: ${PS_SCRIPT}"
+
+    printf "\n"
+    printf "  ${BOLD}To install on Windows, run this in PowerShell (Admin):${NC}\n"
+    printf "\n"
+    printf "    ${CYAN}${BOLD}irm https://raw.githubusercontent.com/${REPO}/main/install.ps1 | iex${NC}\n"
+    printf "\n"
+    printf "  ${DIM}Or if you have the file locally:${NC}\n"
+    printf "    ${CYAN}powershell -ExecutionPolicy Bypass -File syntara-install.ps1${NC}\n"
+    printf "\n"
 }
 
 # ═══════════════════════════════════════════════════════════════
@@ -238,31 +478,14 @@ verify_install() {
 # ═══════════════════════════════════════════════════════════════
 
 main() {
-    printf "\n"
-    printf "  ${CYAN}${BOLD}Syntara Framework Installer${NC}\n"
-    printf "\n"
+    show_banner
+    select_platform
 
-    ensure_rust
-    install_syntara
-    verify_install
-
-    printf "\n"
-    printf "  ${GREEN}${BOLD}══════════════════════════════════════════════════${NC}\n"
-    printf "  ${GREEN}${BOLD}  Installation complete!${NC}\n"
-    printf "  ${GREEN}${BOLD}══════════════════════════════════════════════════${NC}\n"
-    printf "\n"
-    printf "  ${BOLD}Create your first project:${NC}\n"
-    printf "\n"
-    printf "    ${CYAN}syntara new my-app${NC}\n"
-    printf "    ${CYAN}cd my-app${NC}\n"
-    printf "    ${CYAN}syntara serve${NC}\n"
-    printf "\n"
-    printf "  ${BOLD}Or with recommended defaults:${NC}\n"
-    printf "\n"
-    printf "    ${CYAN}syntara new my-app --defaults${NC}\n"
-    printf "\n"
-    printf "  ${DIM}Docs: https://github.com/${REPO}${NC}\n"
-    printf "\n"
+    if [ "$PLATFORM" = "linux" ]; then
+        install_linux
+    else
+        install_windows
+    fi
 }
 
 main

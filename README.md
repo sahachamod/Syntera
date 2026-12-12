@@ -60,40 +60,29 @@
 
 ## Installation
 
-### One command — installs everything
+### Linux / macOS — single command
 
 ```bash
 curl -sSf https://raw.githubusercontent.com/sahachamod/Syntera/main/install.sh | sh
 ```
 
-That single line handles **everything** automatically:
+### Windows — single command (PowerShell as Admin)
 
-| Step | What it does |
-|------|-------------|
-| 1 | Detects your OS and architecture |
-| 2 | Installs **Rust** if not already installed (via rustup) |
-| 3 | Downloads the **Syntara CLI** pre-built binary (or builds from source) |
-| 4 | Adds `syntara` to your PATH |
-| 5 | Verifies the installation |
-
-**Works on:** Linux (x86_64, ARM64), macOS (Intel, Apple Silicon), Windows (Git Bash / WSL)
-
+```powershell
+irm https://raw.githubusercontent.com/sahachamod/Syntera/main/install.ps1 | iex
 ```
-  [1/3] Checking Rust toolchain...
-    ok   Rust 1.83.0 already installed
 
-  [2/3] Installing Syntara CLI...
-    ok   Syntara CLI v0.2.1 installed (pre-built binary)
+### What it does (both platforms)
 
-  [3/3] Verifying installation...
-    ok   syntara is available in PATH
+| Step | What it installs & configures |
+|------|-------------------------------|
+| 1 | **System build tools** — gcc/make (Linux) or Visual Studio Build Tools (Windows) |
+| 2 | **Rust toolchain** — rustc + cargo via rustup |
+| 3 | **Syntara CLI** — pre-built binary or compiled from source |
+| 4 | **Environment variables** — `SYNTARA_HOME`, `SYNTARA_ENV`, cargo bin in `PATH` |
+| 5 | **Verification** — confirms everything works |
 
-  Installation complete!
-
-    syntara new my-app
-    cd my-app
-    syntara serve
-```
+The installer auto-detects your Linux distro (Ubuntu/Debian, Fedora/RHEL, Arch, openSUSE, Alpine) and installs the right packages. On Windows it handles Visual Studio Build Tools + Rust + environment variables automatically.
 
 <details>
 <summary><b>Other installation methods</b></summary>
@@ -116,17 +105,6 @@ Pre-built binaries for every release on the [Releases page](https://github.com/s
 | macOS Intel | `syntara-x86_64-apple-darwin.tar.gz` |
 | macOS Apple Silicon | `syntara-aarch64-apple-darwin.tar.gz` |
 | Windows x86_64 | `syntara-x86_64-pc-windows-msvc.zip` |
-
-```bash
-tar xzf syntara-x86_64-unknown-linux-gnu.tar.gz
-sudo mv syntara /usr/local/bin/
-```
-
-#### Windows (PowerShell)
-
-```powershell
-cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli
-```
 
 </details>
 
