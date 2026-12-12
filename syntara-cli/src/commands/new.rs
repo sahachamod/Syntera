@@ -298,7 +298,7 @@ const INFRA_CATEGORIES: &[InfraCategory] = &[
 //  INTERACTIVE MENU HELPERS
 // ═══════════════════════════════════════════════════════════════
 
-fn select_database() -> anyhow::Result<(String, String, u16, String)> {
+pub fn select_database() -> anyhow::Result<(String, String, u16, String)> {
     let theme = ColorfulTheme::default();
     let cat_names: Vec<&str> = DB_CATEGORIES.iter().map(|c| c.name).collect();
 
@@ -323,7 +323,7 @@ fn select_database() -> anyhow::Result<(String, String, u16, String)> {
     Ok((db.key.to_string(), db.driver.to_string(), db.default_port, db.conn_string.to_string()))
 }
 
-fn select_crypto() -> anyhow::Result<(String, String, String, String)> {
+pub fn select_crypto() -> anyhow::Result<(String, String, String, String)> {
     let theme = ColorfulTheme::default();
     let categories = ["POST-QUANTUM", "CLASSICAL", "HYBRID", "ADVANCED"];
 
@@ -414,7 +414,7 @@ const CSS_OPTIONS: &[CssOption] = &[
     CssOption { label: "Plain CSS (no framework)", key: "none", npm_deps: "", npm_dev_deps: "", category: "None" },
 ];
 
-fn select_css() -> anyhow::Result<(String, String, String)> {
+pub fn select_css() -> anyhow::Result<(String, String, String)> {
     let theme = ColorfulTheme::default();
     let categories: Vec<&str> = {
         let mut cats = Vec::new();

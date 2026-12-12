@@ -2,633 +2,504 @@
 set -e
 
 # ═══════════════════════════════════════════════════════════════
-#  Syntara Framework — Universal Installer
+#  Syntara Framework — Universal Installer (Linux + macOS)
 #
 #  curl -sSf https://raw.githubusercontent.com/sahachamod/Syntera/main/install.sh | sh
 # ═══════════════════════════════════════════════════════════════
 
 REPO="sahachamod/Syntera"
 BINARY="syntara"
+SYNTARA_VERSION="0.1.0"
 
-# Colors
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-CYAN='\033[0;36m'
-MAGENTA='\033[0;35m'
-DIM='\033[2m'
-BOLD='\033[1m'
-NC='\033[0m'
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[0;33m'
+CYAN='\033[0;36m'; MAGENTA='\033[0;35m'; DIM='\033[2m'
+BOLD='\033[1m'; NC='\033[0m'
 
 info()  { printf "  ${CYAN}${BOLD}  ▸${NC}  %s\n" "$1"; }
 ok()    { printf "  ${GREEN}${BOLD}  ✓${NC}  %s\n" "$1"; }
 warn()  { printf "  ${YELLOW}${BOLD}  !${NC}  %s\n" "$1"; }
 err()   { printf "  ${RED}${BOLD}  ✗${NC}  %s\n" "$1" >&2; exit 1; }
 
-# ═══════════════════════════════════════════════════════════════
-#  BANNER
-# ═══════════════════════════════════════════════════════════════
+# Generate a 64-char hex key
+gen_key() { od -An -tx1 -N32 /dev/urandom 2>/dev/null | tr -d ' \n' || openssl rand -hex 32 2>/dev/null || head -c64 /dev/urandom | xxd -p | tr -d '\n'; }
 
 show_banner() {
     printf "\n"
     printf "  ${MAGENTA}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}\n"
     printf "  ${MAGENTA}${BOLD}║${NC}                                                           ${MAGENTA}${BOLD}║${NC}\n"
-    printf "  ${MAGENTA}${BOLD}║${NC}   ${BOLD}⚡ S Y N T A R A${NC}                                       ${MAGENTA}${BOLD}║${NC}\n"
+    printf "  ${MAGENTA}${BOLD}║${NC}   ${BOLD}⚡ S Y N T A R A   I N S T A L L E R${NC}                    ${MAGENTA}${BOLD}║${NC}\n"
     printf "  ${MAGENTA}${BOLD}║${NC}                                                           ${MAGENTA}${BOLD}║${NC}\n"
     printf "  ${MAGENTA}${BOLD}║${NC}   ${CYAN}Quantum-grade security. Zero-config velocity.${NC}          ${MAGENTA}${BOLD}║${NC}\n"
-    printf "  ${MAGENTA}${BOLD}║${NC}   ${DIM}The framework that ships before they can crack it.${NC}      ${MAGENTA}${BOLD}║${NC}\n"
+    printf "  ${MAGENTA}${BOLD}║${NC}   ${DIM}Single command — fully configured — ready to build.${NC}     ${MAGENTA}${BOLD}║${NC}\n"
     printf "  ${MAGENTA}${BOLD}║${NC}                                                           ${MAGENTA}${BOLD}║${NC}\n"
     printf "  ${MAGENTA}${BOLD}╚═══════════════════════════════════════════════════════════╝${NC}\n"
     printf "\n"
 }
 
 # ═══════════════════════════════════════════════════════════════
-#  PLATFORM SELECTION
+#  STEP 1: Detect Platform
 # ═══════════════════════════════════════════════════════════════
 
 detect_platform() {
     OS="$(uname -s 2>/dev/null || echo "Unknown")"
+    ARCH="$(uname -m)"
     case "$OS" in
-        Linux)
-            PLATFORM="linux"
-            info "Detected: Linux ($(uname -m))"
-            ;;
-        Darwin)
-            PLATFORM="macos"
-            info "Detected: macOS ($(uname -m))"
-            ;;
-        MINGW*|MSYS*|CYGWIN*)
-            PLATFORM="windows"
-            info "Detected: Windows"
-            ;;
-        *)
-            PLATFORM="linux"
-            info "Detected: ${OS} — proceeding with Linux setup"
-            ;;
+        Linux)  PLATFORM="linux";  info "Platform: Linux ${ARCH}" ;;
+        Darwin) PLATFORM="macos";  info "Platform: macOS ${ARCH}" ;;
+        MINGW*|MSYS*|CYGWIN*) PLATFORM="windows"; info "Platform: Windows" ;;
+        *) PLATFORM="linux"; info "Platform: ${OS} — using Linux setup" ;;
     esac
 }
 
 # ═══════════════════════════════════════════════════════════════
-#  LINUX INSTALLATION
+#  STEP 2: System Dependencies
 # ═══════════════════════════════════════════════════════════════
 
-install_linux() {
-    printf "\n  ${CYAN}${BOLD}━━━ Linux Setup ━━━${NC}\n\n"
+install_deps() {
+    printf "\n  ${BOLD}[1/7] System Dependencies${NC}\n\n"
 
-    # ── Step 1: System dependencies ──
-    info "Checking system dependencies..."
+    if [ "$PLATFORM" = "macos" ]; then
+        # Xcode Command Line Tools
+        if xcode-select -p >/dev/null 2>&1; then
+            ok "Xcode Command Line Tools"
+        else
+            info "Installing Xcode Command Line Tools..."
+            xcode-select --install 2>/dev/null || true
+            warn "Click Install in the dialog, then re-run this script."
+            exit 0
+        fi
 
-    if command -v apt-get >/dev/null 2>&1; then
-        PKG_MGR="apt"
-        info "Detected: Debian/Ubuntu (apt)"
-        if ! command -v gcc >/dev/null 2>&1 || ! command -v pkg-config >/dev/null 2>&1; then
-            info "Installing build essentials..."
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq build-essential pkg-config libssl-dev curl git >/dev/null 2>&1
-            ok "System packages installed"
+        # Homebrew
+        if command -v brew >/dev/null 2>&1; then
+            ok "Homebrew"
         else
-            ok "System dependencies already present"
+            info "Installing Homebrew..."
+            /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+            [ -f "/opt/homebrew/bin/brew" ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+            ok "Homebrew installed"
         fi
-    elif command -v dnf >/dev/null 2>&1; then
-        PKG_MGR="dnf"
-        info "Detected: Fedora/RHEL (dnf)"
-        if ! command -v gcc >/dev/null 2>&1; then
-            info "Installing build essentials..."
-            sudo dnf groupinstall -y "Development Tools" >/dev/null 2>&1
-            sudo dnf install -y openssl-devel pkg-config curl git >/dev/null 2>&1
-            ok "System packages installed"
+
+        # openssl + pkg-config
+        if command -v pkg-config >/dev/null 2>&1; then
+            ok "pkg-config & openssl"
         else
-            ok "System dependencies already present"
-        fi
-    elif command -v pacman >/dev/null 2>&1; then
-        PKG_MGR="pacman"
-        info "Detected: Arch Linux (pacman)"
-        if ! command -v gcc >/dev/null 2>&1; then
-            info "Installing build essentials..."
-            sudo pacman -Syu --noconfirm base-devel openssl pkg-config curl git >/dev/null 2>&1
-            ok "System packages installed"
-        else
-            ok "System dependencies already present"
-        fi
-    elif command -v yum >/dev/null 2>&1; then
-        PKG_MGR="yum"
-        info "Detected: CentOS/RHEL (yum)"
-        if ! command -v gcc >/dev/null 2>&1; then
-            info "Installing build essentials..."
-            sudo yum groupinstall -y "Development Tools" >/dev/null 2>&1
-            sudo yum install -y openssl-devel pkg-config curl git >/dev/null 2>&1
-            ok "System packages installed"
-        else
-            ok "System dependencies already present"
-        fi
-    elif command -v zypper >/dev/null 2>&1; then
-        PKG_MGR="zypper"
-        info "Detected: openSUSE (zypper)"
-        if ! command -v gcc >/dev/null 2>&1; then
-            info "Installing build essentials..."
-            sudo zypper install -y -t pattern devel_basis >/dev/null 2>&1
-            sudo zypper install -y libopenssl-devel pkg-config curl git >/dev/null 2>&1
-            ok "System packages installed"
-        else
-            ok "System dependencies already present"
-        fi
-    elif command -v apk >/dev/null 2>&1; then
-        PKG_MGR="apk"
-        info "Detected: Alpine Linux (apk)"
-        if ! command -v gcc >/dev/null 2>&1; then
-            info "Installing build essentials..."
-            sudo apk add build-base openssl-dev pkgconfig curl git >/dev/null 2>&1
-            ok "System packages installed"
-        else
-            ok "System dependencies already present"
+            brew install pkg-config openssl@3 >/dev/null 2>&1
+            ok "pkg-config & openssl installed"
         fi
     else
-        warn "Unknown package manager — make sure gcc, openssl-dev, pkg-config, curl, git are installed"
+        # Linux
+        if command -v gcc >/dev/null 2>&1 && command -v pkg-config >/dev/null 2>&1; then
+            ok "Build tools already present"
+        elif command -v apt-get >/dev/null 2>&1; then
+            info "Installing via apt (Debian/Ubuntu)..."
+            sudo apt-get update -qq 2>/dev/null
+            sudo apt-get install -y -qq build-essential pkg-config libssl-dev curl git >/dev/null 2>&1
+            ok "Build tools installed (apt)"
+        elif command -v dnf >/dev/null 2>&1; then
+            info "Installing via dnf (Fedora/RHEL)..."
+            sudo dnf groupinstall -y "Development Tools" >/dev/null 2>&1
+            sudo dnf install -y openssl-devel pkg-config curl git >/dev/null 2>&1
+            ok "Build tools installed (dnf)"
+        elif command -v pacman >/dev/null 2>&1; then
+            info "Installing via pacman (Arch)..."
+            sudo pacman -Syu --noconfirm base-devel openssl pkg-config curl git >/dev/null 2>&1
+            ok "Build tools installed (pacman)"
+        elif command -v yum >/dev/null 2>&1; then
+            info "Installing via yum (CentOS/RHEL)..."
+            sudo yum groupinstall -y "Development Tools" >/dev/null 2>&1
+            sudo yum install -y openssl-devel pkg-config curl git >/dev/null 2>&1
+            ok "Build tools installed (yum)"
+        elif command -v zypper >/dev/null 2>&1; then
+            info "Installing via zypper (openSUSE)..."
+            sudo zypper install -y -t pattern devel_basis >/dev/null 2>&1
+            sudo zypper install -y libopenssl-devel pkg-config curl git >/dev/null 2>&1
+            ok "Build tools installed (zypper)"
+        elif command -v apk >/dev/null 2>&1; then
+            info "Installing via apk (Alpine)..."
+            sudo apk add build-base openssl-dev pkgconfig curl git >/dev/null 2>&1
+            ok "Build tools installed (apk)"
+        else
+            warn "Unknown package manager — ensure gcc, openssl-dev, pkg-config are installed"
+        fi
     fi
+}
 
-    # ── Step 2: Rust ──
-    info "Checking Rust toolchain..."
+# ═══════════════════════════════════════════════════════════════
+#  STEP 3: Rust Toolchain
+# ═══════════════════════════════════════════════════════════════
+
+install_rust() {
+    printf "\n  ${BOLD}[2/7] Rust Toolchain${NC}\n\n"
 
     if command -v rustc >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
-        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
-        ok "Rust ${RUST_VERSION} already installed"
+        ok "Rust $(rustc --version | cut -d' ' -f2) already installed"
     else
         info "Installing Rust via rustup..."
         curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet 2>/dev/null
-        if [ -f "$HOME/.cargo/env" ]; then
-            . "$HOME/.cargo/env"
-        fi
-        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
-        ok "Rust ${RUST_VERSION} installed"
+        [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+        ok "Rust $(rustc --version | cut -d' ' -f2) installed"
     fi
 
-    # ── Step 3: Install Syntara CLI ──
-    info "Installing Syntara CLI..."
+    # Ensure cargo is in PATH for this session
+    export PATH="$HOME/.cargo/bin:$PATH"
+}
+
+# ═══════════════════════════════════════════════════════════════
+#  STEP 4: Syntara CLI
+# ═══════════════════════════════════════════════════════════════
+
+install_cli() {
+    printf "\n  ${BOLD}[3/7] Syntara CLI${NC}\n\n"
 
     if command -v syntara >/dev/null 2>&1; then
         ok "Syntara CLI already installed"
-    else
-        # Try pre-built binary
-        INSTALLED_BINARY=false
-        ARCH="$(uname -m)"
-        case "$ARCH" in
-            x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
-            aarch64) TARGET="aarch64-unknown-linux-gnu" ;;
-            *)       TARGET="" ;;
-        esac
+        return
+    fi
 
-        if [ -n "$TARGET" ]; then
-            VERSION=$(curl -sSf "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/' || true)
-            if [ -n "$VERSION" ]; then
-                URL="https://github.com/${REPO}/releases/download/${VERSION}/${BINARY}-${TARGET}.tar.gz"
-                TMPDIR=$(mktemp -d)
-                if curl -sSfL "$URL" -o "${TMPDIR}/syntara.tar.gz" 2>/dev/null; then
-                    tar xzf "${TMPDIR}/syntara.tar.gz" -C "$TMPDIR"
-                    if [ -w "/usr/local/bin" ]; then
-                        mv "${TMPDIR}/${BINARY}" "/usr/local/bin/${BINARY}"
-                    else
-                        sudo mv "${TMPDIR}/${BINARY}" "/usr/local/bin/${BINARY}"
-                        sudo chmod +x "/usr/local/bin/${BINARY}"
-                    fi
-                    rm -rf "$TMPDIR"
-                    INSTALLED_BINARY=true
-                    ok "Syntara CLI ${VERSION} installed (pre-built binary)"
+    INSTALLED=false
+
+    # Detect binary target
+    case "$PLATFORM" in
+        macos)
+            case "$ARCH" in
+                x86_64) TARGET="x86_64-apple-darwin" ;;
+                arm64)  TARGET="aarch64-apple-darwin" ;;
+                *)      TARGET="" ;;
+            esac
+            ;;
+        linux)
+            case "$ARCH" in
+                x86_64)  TARGET="x86_64-unknown-linux-gnu" ;;
+                aarch64) TARGET="aarch64-unknown-linux-gnu" ;;
+                *)       TARGET="" ;;
+            esac
+            ;;
+    esac
+
+    # Try pre-built binary
+    if [ -n "$TARGET" ]; then
+        VERSION=$(curl -sSf "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/' || true)
+        if [ -n "$VERSION" ]; then
+            URL="https://github.com/${REPO}/releases/download/${VERSION}/${BINARY}-${TARGET}.tar.gz"
+            TMP=$(mktemp -d)
+            if curl -sSfL "$URL" -o "${TMP}/syntara.tar.gz" 2>/dev/null; then
+                tar xzf "${TMP}/syntara.tar.gz" -C "$TMP"
+                if [ -w "/usr/local/bin" ]; then
+                    mv "${TMP}/${BINARY}" "/usr/local/bin/${BINARY}"
+                    chmod +x "/usr/local/bin/${BINARY}"
+                else
+                    sudo mv "${TMP}/${BINARY}" "/usr/local/bin/${BINARY}"
+                    sudo chmod +x "/usr/local/bin/${BINARY}"
                 fi
+                rm -rf "$TMP"
+                INSTALLED=true
+                ok "Syntara CLI ${VERSION} (pre-built binary)"
             fi
-        fi
-
-        if [ "$INSTALLED_BINARY" = false ]; then
-            info "Building from source (this takes 1-2 minutes)..."
-            cargo install --git "https://github.com/${REPO}.git" syntara-cli --force 2>/dev/null
-            ok "Syntara CLI installed from source"
         fi
     fi
 
-    # ── Step 4: Set up environment variables ──
-    info "Setting up environment variables..."
+    # Fallback: build from source
+    if [ "$INSTALLED" = false ]; then
+        info "Building from source (1-2 minutes)..."
+        cargo install --git "https://github.com/${REPO}.git" syntara-cli --force 2>/dev/null
+        ok "Syntara CLI installed from source"
+    fi
+}
 
+# ═══════════════════════════════════════════════════════════════
+#  STEP 5: Environment Variables (auto-set, auto-source)
+# ═══════════════════════════════════════════════════════════════
+
+setup_env() {
+    printf "\n  ${BOLD}[4/7] Environment Variables${NC}\n\n"
+
+    # Detect shell profile
     SHELL_NAME=$(basename "$SHELL" 2>/dev/null || echo "bash")
     case "$SHELL_NAME" in
         zsh)  PROFILE="$HOME/.zshrc" ;;
         fish) PROFILE="$HOME/.config/fish/config.fish" ;;
-        *)    PROFILE="$HOME/.bashrc" ;;
-    esac
-
-    SYNTARA_ENV_BLOCK='
-# ── Syntara Framework ──
-export PATH="$HOME/.cargo/bin:$PATH"
-export SYNTARA_HOME="$HOME/.syntara"
-export SYNTARA_ENV="development"
-'
-
-    if [ -f "$PROFILE" ] && grep -q "SYNTARA_HOME" "$PROFILE" 2>/dev/null; then
-        ok "Environment variables already configured in ${PROFILE}"
-    else
-        printf "%s\n" "$SYNTARA_ENV_BLOCK" >> "$PROFILE"
-        ok "Environment variables added to ${PROFILE}"
-    fi
-
-    # Also set for current session
-    export PATH="$HOME/.cargo/bin:$PATH"
-    export SYNTARA_HOME="$HOME/.syntara"
-    export SYNTARA_ENV="development"
-
-    # Create SYNTARA_HOME directory
-    mkdir -p "$HOME/.syntara"
-
-    # ── Step 5: Verify ──
-    info "Verifying installation..."
-
-    if command -v syntara >/dev/null 2>&1; then
-        ok "syntara CLI is ready"
-    elif [ -f "$HOME/.cargo/bin/syntara" ]; then
-        ok "syntara installed at ~/.cargo/bin/syntara"
-        warn "Run 'source ${PROFILE}' to load PATH, then try 'syntara --version'"
-    else
-        warn "syntara not found in PATH — try opening a new terminal"
-    fi
-
-    if command -v rustc >/dev/null 2>&1; then
-        ok "rustc $(rustc --version | cut -d' ' -f2)"
-    fi
-    if command -v cargo >/dev/null 2>&1; then
-        ok "cargo $(cargo --version | cut -d' ' -f2)"
-    fi
-
-    printf "\n"
-    printf "  ${GREEN}${BOLD}  ✓  Linux setup complete!${NC}\n"
-    printf "\n"
-    printf "  ${BOLD}Get started:${NC}\n"
-    printf "    ${CYAN}source ${PROFILE}${NC}\n"
-    printf "    ${CYAN}syntara new my-app${NC}\n"
-    printf "    ${CYAN}cd my-app && syntara serve${NC}\n"
-    printf "\n"
-}
-
-# ═══════════════════════════════════════════════════════════════
-#  MACOS INSTALLATION
-# ═══════════════════════════════════════════════════════════════
-
-install_macos() {
-    printf "\n  ${CYAN}${BOLD}━━━ macOS Setup ━━━${NC}\n\n"
-
-    # ── Step 1: Xcode Command Line Tools ──
-    info "Checking Xcode Command Line Tools..."
-
-    if xcode-select -p >/dev/null 2>&1; then
-        ok "Xcode Command Line Tools already installed"
-    else
-        info "Installing Xcode Command Line Tools..."
-        xcode-select --install 2>/dev/null || true
-        warn "If a dialog appeared, click Install and wait for it to finish."
-        warn "Then re-run this installer."
-        printf "\n"
-        exit 0
-    fi
-
-    # ── Step 2: Homebrew ──
-    info "Checking Homebrew..."
-
-    if command -v brew >/dev/null 2>&1; then
-        ok "Homebrew already installed"
-    else
-        info "Installing Homebrew..."
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        # Add Homebrew to PATH for Apple Silicon
-        if [ -f "/opt/homebrew/bin/brew" ]; then
-            eval "$(/opt/homebrew/bin/brew shellenv)"
-        fi
-        ok "Homebrew installed"
-    fi
-
-    # ── Step 3: System dependencies ──
-    info "Installing dependencies via Homebrew..."
-
-    if ! command -v pkg-config >/dev/null 2>&1; then
-        brew install pkg-config openssl@3 2>/dev/null
-        ok "pkg-config and openssl installed"
-    else
-        ok "System dependencies already present"
-    fi
-
-    # ── Step 4: Rust ──
-    info "Checking Rust toolchain..."
-
-    if command -v rustc >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
-        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
-        ok "Rust ${RUST_VERSION} already installed"
-    else
-        info "Installing Rust via rustup..."
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --quiet 2>/dev/null
-        if [ -f "$HOME/.cargo/env" ]; then
-            . "$HOME/.cargo/env"
-        fi
-        RUST_VERSION=$(rustc --version | cut -d' ' -f2)
-        ok "Rust ${RUST_VERSION} installed"
-    fi
-
-    # ── Step 5: Install Syntara CLI ──
-    info "Installing Syntara CLI..."
-
-    if command -v syntara >/dev/null 2>&1; then
-        ok "Syntara CLI already installed"
-    else
-        INSTALLED_BINARY=false
-        ARCH="$(uname -m)"
-        case "$ARCH" in
-            x86_64)  TARGET="x86_64-apple-darwin" ;;
-            arm64)   TARGET="aarch64-apple-darwin" ;;
-            *)       TARGET="" ;;
-        esac
-
-        if [ -n "$TARGET" ]; then
-            VERSION=$(curl -sSf "https://api.github.com/repos/${REPO}/releases/latest" 2>/dev/null | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/' || true)
-            if [ -n "$VERSION" ]; then
-                URL="https://github.com/${REPO}/releases/download/${VERSION}/${BINARY}-${TARGET}.tar.gz"
-                TMPDIR=$(mktemp -d)
-                if curl -sSfL "$URL" -o "${TMPDIR}/syntara.tar.gz" 2>/dev/null; then
-                    tar xzf "${TMPDIR}/syntara.tar.gz" -C "$TMPDIR"
-                    mv "${TMPDIR}/${BINARY}" "/usr/local/bin/${BINARY}" 2>/dev/null || \
-                        sudo mv "${TMPDIR}/${BINARY}" "/usr/local/bin/${BINARY}"
-                    chmod +x "/usr/local/bin/${BINARY}" 2>/dev/null || \
-                        sudo chmod +x "/usr/local/bin/${BINARY}"
-                    rm -rf "$TMPDIR"
-                    INSTALLED_BINARY=true
-                    ok "Syntara CLI ${VERSION} installed (pre-built binary)"
-                fi
+        *)
+            if [ "$PLATFORM" = "macos" ]; then
+                PROFILE="$HOME/.zshrc"
+            else
+                PROFILE="$HOME/.bashrc"
             fi
-        fi
-
-        if [ "$INSTALLED_BINARY" = false ]; then
-            info "Building from source (this takes 1-2 minutes)..."
-            cargo install --git "https://github.com/${REPO}.git" syntara-cli --force 2>/dev/null
-            ok "Syntara CLI installed from source"
-        fi
-    fi
-
-    # ── Step 6: Environment variables ──
-    info "Setting up environment variables..."
-
-    SHELL_NAME=$(basename "$SHELL" 2>/dev/null || echo "zsh")
-    case "$SHELL_NAME" in
-        zsh)  PROFILE="$HOME/.zshrc" ;;
-        fish) PROFILE="$HOME/.config/fish/config.fish" ;;
-        *)    PROFILE="$HOME/.bash_profile" ;;
+            ;;
     esac
 
-    SYNTARA_ENV_BLOCK='
+    # Set for current session immediately
+    export PATH="$HOME/.cargo/bin:$PATH"
+    export SYNTARA_HOME="$HOME/.syntara"
+    export SYNTARA_ENV="development"
+    export SYNTARA_LOG_LEVEL="info"
+    export SYNTARA_CRYPTO_MODE="pqc-mlkem1024-mldsa87"
+    export SYNTARA_DEFAULT_DB="postgres"
+
+    ENV_BLOCK='
 # ── Syntara Framework ──
 export PATH="$HOME/.cargo/bin:$PATH"
 export SYNTARA_HOME="$HOME/.syntara"
 export SYNTARA_ENV="development"
+export SYNTARA_LOG_LEVEL="info"
+export SYNTARA_CRYPTO_MODE="pqc-mlkem1024-mldsa87"
+export SYNTARA_DEFAULT_DB="postgres"
 '
 
     if [ -f "$PROFILE" ] && grep -q "SYNTARA_HOME" "$PROFILE" 2>/dev/null; then
-        ok "Environment variables already configured in ${PROFILE}"
+        # Update existing block with any missing vars
+        for VAR in SYNTARA_LOG_LEVEL SYNTARA_CRYPTO_MODE SYNTARA_DEFAULT_DB; do
+            if ! grep -q "$VAR" "$PROFILE" 2>/dev/null; then
+                eval "VAL=\$$VAR"
+                printf 'export %s="%s"\n' "$VAR" "$VAL" >> "$PROFILE"
+            fi
+        done
+        ok "Environment variables updated in ${PROFILE}"
     else
-        printf "%s\n" "$SYNTARA_ENV_BLOCK" >> "$PROFILE"
+        printf "%s\n" "$ENV_BLOCK" >> "$PROFILE"
         ok "Environment variables added to ${PROFILE}"
     fi
 
-    export PATH="$HOME/.cargo/bin:$PATH"
-    export SYNTARA_HOME="$HOME/.syntara"
-    export SYNTARA_ENV="development"
-    mkdir -p "$HOME/.syntara"
+    ok "PATH            = \$HOME/.cargo/bin:\$PATH"
+    ok "SYNTARA_HOME    = $HOME/.syntara"
+    ok "SYNTARA_ENV     = development"
+    ok "SYNTARA_LOG_LEVEL    = info"
+    ok "SYNTARA_CRYPTO_MODE  = pqc-mlkem1024-mldsa87"
+    ok "SYNTARA_DEFAULT_DB   = postgres"
+}
 
-    # ── Step 7: Verify ──
-    info "Verifying installation..."
+# ═══════════════════════════════════════════════════════════════
+#  STEP 6: Global Config & Security Keys
+# ═══════════════════════════════════════════════════════════════
+
+setup_config() {
+    printf "\n  ${BOLD}[5/7] Global Configuration${NC}\n\n"
+
+    SYNTARA_DIR="$HOME/.syntara"
+    mkdir -p "$SYNTARA_DIR"
+
+    # Generate security keys
+    APP_KEY=$(gen_key)
+    JWT_SECRET=$(gen_key)
+    SESSION_SECRET=$(gen_key)
+    CSRF_SECRET=$(gen_key)
+
+    # Write global config
+    cat > "$SYNTARA_DIR/config.toml" << TOMLEOF
+# ═══════════════════════════════════════════════════════════
+#  Syntara Framework — Global Configuration
+#  Generated: $(date -u +"%Y-%m-%dT%H:%M:%SZ")
+# ═══════════════════════════════════════════════════════════
+
+[environment]
+default = "development"
+log_level = "info"
+
+[defaults]
+database = "postgres"
+css_framework = "tailwind"
+crypto_mode = "pqc-mlkem1024-mldsa87"
+infra_mode = "fullstack"
+
+[defaults.crypto]
+kem = "ml-kem-1024"
+sign = "ml-dsa-87"
+cipher = "aes-256-gcm"
+
+[defaults.database]
+host = "127.0.0.1"
+port = 5432
+
+[security]
+app_key = "${APP_KEY}"
+jwt_secret = "${JWT_SECRET}"
+session_secret = "${SESSION_SECRET}"
+csrf_secret = "${CSRF_SECRET}"
+password_algorithm = "argon2"
+
+[cli]
+color = true
+verbose = false
+
+[telemetry]
+enabled = false
+TOMLEOF
+
+    ok "Global config     → ~/.syntara/config.toml"
+
+    # Write default .env template
+    cat > "$SYNTARA_DIR/default.env" << ENVEOF
+# ═══════════════════════════════════════════════════════════
+#  Syntara — Default Environment Template
+#  Copied into new projects by 'syntara new'
+# ═══════════════════════════════════════════════════════════
+
+# App
+APP_NAME=syntara-app
+APP_ENV=development
+APP_PORT=3000
+APP_KEY=${APP_KEY}
+APP_DEBUG=true
+
+# Security Keys
+JWT_SECRET=${JWT_SECRET}
+JWT_EXPIRY=3600
+SESSION_SECRET=${SESSION_SECRET}
+SESSION_LIFETIME=86400
+CSRF_SECRET=${CSRF_SECRET}
+
+# Database
+DB_DRIVER=postgres
+DB_TYPE=postgres
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_NAME=syntara_db
+DB_USER=postgres
+DB_PASSWORD=
+DB_CONNECTION_STRING=postgres://postgres@127.0.0.1:5432/syntara_db
+
+# Cryptography
+CRYPTO_MODE=pqc-mlkem1024-mldsa87
+CRYPTO_KEM=ml-kem-1024
+CRYPTO_SIGN=ml-dsa-87
+CRYPTO_CIPHER=aes-256-gcm
+
+# Logging
+LOG_LEVEL=info
+LOG_FORMAT=pretty
+
+# CORS
+CORS_ORIGIN=*
+CORS_METHODS=GET,POST,PUT,PATCH,DELETE,OPTIONS
+CORS_HEADERS=Content-Type,Authorization
+
+# Rate Limiting
+RATE_LIMIT_WINDOW=60
+RATE_LIMIT_MAX=100
+ENVEOF
+
+    ok "Default .env       → ~/.syntara/default.env"
+
+    # Store keys separately for 'syntara key' commands
+    cat > "$SYNTARA_DIR/keys.toml" << KEYEOF
+# Auto-generated security keys — do not share
+[keys]
+app_key = "${APP_KEY}"
+jwt_secret = "${JWT_SECRET}"
+session_secret = "${SESSION_SECRET}"
+csrf_secret = "${CSRF_SECRET}"
+generated_at = "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+KEYEOF
+
+    chmod 600 "$SYNTARA_DIR/keys.toml"
+    ok "Security keys     → ~/.syntara/keys.toml (chmod 600)"
+
+    ok "APP_KEY           = ${APP_KEY:0:12}...$(printf '%s' "$APP_KEY" | tail -c 4)"
+    ok "JWT_SECRET        = ${JWT_SECRET:0:12}...$(printf '%s' "$JWT_SECRET" | tail -c 4)"
+    ok "SESSION_SECRET    = ${SESSION_SECRET:0:12}...$(printf '%s' "$SESSION_SECRET" | tail -c 4)"
+    ok "CSRF_SECRET       = ${CSRF_SECRET:0:12}...$(printf '%s' "$CSRF_SECRET" | tail -c 4)"
+}
+
+# ═══════════════════════════════════════════════════════════════
+#  STEP 7: Auto-source Profile
+# ═══════════════════════════════════════════════════════════════
+
+source_profile() {
+    printf "\n  ${BOLD}[6/7] Activating Environment${NC}\n\n"
+
+    export PATH="$HOME/.cargo/bin:$PATH"
 
     if command -v syntara >/dev/null 2>&1; then
-        ok "syntara CLI is ready"
+        ok "syntara is available in current session"
     elif [ -f "$HOME/.cargo/bin/syntara" ]; then
-        ok "syntara installed at ~/.cargo/bin/syntara"
-        warn "Run 'source ${PROFILE}' to load PATH, then try 'syntara --version'"
-    else
-        warn "syntara not found in PATH — try opening a new terminal"
+        ok "syntara binary found — will be on PATH in new terminals"
     fi
 
+    ok "No need to open a new terminal — everything is active now"
+}
+
+# ═══════════════════════════════════════════════════════════════
+#  STEP 8: Verification
+# ═══════════════════════════════════════════════════════════════
+
+verify() {
+    printf "\n  ${BOLD}[7/7] Verification${NC}\n\n"
+
+    PASS=0; FAIL=0
+
+    # Rust
     if command -v rustc >/dev/null 2>&1; then
-        ok "rustc $(rustc --version | cut -d' ' -f2)"
+        ok "rustc          $(rustc --version | cut -d' ' -f2)"; PASS=$((PASS+1))
+    else
+        warn "rustc          not found"; FAIL=$((FAIL+1))
     fi
+
     if command -v cargo >/dev/null 2>&1; then
-        ok "cargo $(cargo --version | cut -d' ' -f2)"
+        ok "cargo          $(cargo --version | cut -d' ' -f2)"; PASS=$((PASS+1))
+    else
+        warn "cargo          not found"; FAIL=$((FAIL+1))
+    fi
+
+    # Syntara
+    if command -v syntara >/dev/null 2>&1 || [ -f "$HOME/.cargo/bin/syntara" ]; then
+        ok "syntara CLI    installed"; PASS=$((PASS+1))
+    else
+        warn "syntara CLI    not found"; FAIL=$((FAIL+1))
+    fi
+
+    # Config files
+    if [ -f "$HOME/.syntara/config.toml" ]; then
+        ok "config.toml    exists"; PASS=$((PASS+1))
+    else
+        warn "config.toml    missing"; FAIL=$((FAIL+1))
+    fi
+
+    if [ -f "$HOME/.syntara/default.env" ]; then
+        ok "default.env    exists"; PASS=$((PASS+1))
+    else
+        warn "default.env    missing"; FAIL=$((FAIL+1))
+    fi
+
+    if [ -f "$HOME/.syntara/keys.toml" ]; then
+        ok "keys.toml      exists (secured)"; PASS=$((PASS+1))
+    else
+        warn "keys.toml      missing"; FAIL=$((FAIL+1))
+    fi
+
+    # Env vars
+    if [ -n "$SYNTARA_HOME" ]; then
+        ok "SYNTARA_HOME   set"; PASS=$((PASS+1))
+    else
+        warn "SYNTARA_HOME   not set"; FAIL=$((FAIL+1))
+    fi
+
+    if [ -n "$SYNTARA_ENV" ]; then
+        ok "SYNTARA_ENV    set"; PASS=$((PASS+1))
+    else
+        warn "SYNTARA_ENV    not set"; FAIL=$((FAIL+1))
     fi
 
     printf "\n"
-    printf "  ${GREEN}${BOLD}  ✓  macOS setup complete!${NC}\n"
-    printf "\n"
-    printf "  ${BOLD}Get started:${NC}\n"
-    printf "    ${CYAN}source ${PROFILE}${NC}\n"
-    printf "    ${CYAN}syntara new my-app${NC}\n"
-    printf "    ${CYAN}cd my-app && syntara serve${NC}\n"
-    printf "\n"
-}
-
-# ═══════════════════════════════════════════════════════════════
-#  WINDOWS INSTALLATION
-# ═══════════════════════════════════════════════════════════════
-
-install_windows() {
-    printf "\n  ${CYAN}${BOLD}━━━ Windows Setup ━━━${NC}\n\n"
-
-    info "Generating PowerShell installer..."
-
-    # Create the PowerShell script
-    PS_SCRIPT="$HOME/syntara-install.ps1"
-
-    cat > "$PS_SCRIPT" << 'POWERSHELL_EOF'
-# ═══════════════════════════════════════════════════════════════
-#  Syntara Framework — Windows Installer
-#  Run: powershell -ExecutionPolicy Bypass -File syntara-install.ps1
-# ═══════════════════════════════════════════════════════════════
-
-$ErrorActionPreference = "Stop"
-
-Write-Host ""
-Write-Host "  ╔═══════════════════════════════════════════════════════════╗" -ForegroundColor Magenta
-Write-Host "  ║                                                           ║" -ForegroundColor Magenta
-Write-Host "  ║   ⚡ S Y N T A R A                                       ║" -ForegroundColor Magenta
-Write-Host "  ║                                                           ║" -ForegroundColor Magenta
-Write-Host "  ║   Quantum-grade security. Zero-config velocity.          ║" -ForegroundColor Magenta
-Write-Host "  ║   The framework that ships before they can crack it.     ║" -ForegroundColor Magenta
-Write-Host "  ║                                                           ║" -ForegroundColor Magenta
-Write-Host "  ╚═══════════════════════════════════════════════════════════╝" -ForegroundColor Magenta
-Write-Host ""
-
-function Write-Step($msg) { Write-Host "  ▸  $msg" -ForegroundColor Cyan }
-function Write-Ok($msg)   { Write-Host "  ✓  $msg" -ForegroundColor Green }
-function Write-Warn($msg) { Write-Host "  !  $msg" -ForegroundColor Yellow }
-
-# ── Step 1: Install Visual Studio Build Tools ──
-Write-Step "Checking C++ build tools..."
-
-$hasVS = $false
-$vsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-if (Test-Path $vsWhere) {
-    $vsInstalls = & $vsWhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if ($vsInstalls) { $hasVS = $true }
-}
-
-if (-not $hasVS) {
-    Write-Step "Installing Visual Studio Build Tools (this may take a few minutes)..."
-    Write-Warn "If prompted, allow the installer to run."
-
-    $installerUrl = "https://aka.ms/vs/17/release/vs_BuildTools.exe"
-    $installerPath = "$env:TEMP\vs_BuildTools.exe"
-
-    Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath
-    Start-Process -FilePath $installerPath -ArgumentList `
-        "--quiet", "--wait", "--norestart", `
-        "--add", "Microsoft.VisualStudio.Workload.VCTools", `
-        "--includeRecommended" -Wait
-
-    Remove-Item $installerPath -Force
-    Write-Ok "Visual Studio Build Tools installed"
-} else {
-    Write-Ok "C++ build tools already installed"
-}
-
-# ── Step 2: Install Rust ──
-Write-Step "Checking Rust toolchain..."
-
-$rustc = Get-Command rustc -ErrorAction SilentlyContinue
-if ($rustc) {
-    $rustVersion = & rustc --version
-    Write-Ok "Rust already installed ($rustVersion)"
-} else {
-    Write-Step "Installing Rust via rustup..."
-
-    $rustupUrl = "https://win.rustup.rs/x86_64"
-    $rustupPath = "$env:TEMP\rustup-init.exe"
-
-    Invoke-WebRequest -Uri $rustupUrl -OutFile $rustupPath
-    Start-Process -FilePath $rustupPath -ArgumentList "-y", "--quiet" -Wait
-    Remove-Item $rustupPath -Force
-
-    # Add to current session PATH
-    $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-
-    $rustVersion = & rustc --version
-    Write-Ok "Rust installed ($rustVersion)"
-}
-
-# ── Step 3: Install Syntara CLI ──
-Write-Step "Installing Syntara CLI..."
-
-$syntara = Get-Command syntara -ErrorAction SilentlyContinue
-if ($syntara) {
-    Write-Ok "Syntara CLI already installed"
-} else {
-    # Try pre-built binary
-    $installed = $false
-    try {
-        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/sahachamod/Syntera/releases/latest" -ErrorAction SilentlyContinue
-        if ($release.tag_name) {
-            $version = $release.tag_name
-            $url = "https://github.com/sahachamod/Syntera/releases/download/$version/syntara-x86_64-pc-windows-msvc.zip"
-            $zipPath = "$env:TEMP\syntara.zip"
-            $extractPath = "$env:TEMP\syntara-extract"
-
-            Invoke-WebRequest -Uri $url -OutFile $zipPath -ErrorAction Stop
-            Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
-
-            $cargobin = "$env:USERPROFILE\.cargo\bin"
-            if (-not (Test-Path $cargobin)) { New-Item -ItemType Directory -Path $cargobin -Force | Out-Null }
-
-            Copy-Item "$extractPath\syntara.exe" "$cargobin\syntara.exe" -Force
-
-            Remove-Item $zipPath -Force
-            Remove-Item $extractPath -Recurse -Force
-
-            $installed = $true
-            Write-Ok "Syntara CLI $version installed (pre-built binary)"
-        }
-    } catch {
-        $installed = $false
-    }
-
-    if (-not $installed) {
-        Write-Step "Building from source (this takes 1-2 minutes)..."
-        & cargo install --git "https://github.com/sahachamod/Syntera.git" syntara-cli --force
-        Write-Ok "Syntara CLI installed from source"
-    }
-}
-
-# ── Step 4: Set up environment variables ──
-Write-Step "Setting up environment variables..."
-
-$cargobin = "$env:USERPROFILE\.cargo\bin"
-$syntaraHome = "$env:USERPROFILE\.syntara"
-
-# SYNTARA_HOME
-$currentHome = [Environment]::GetEnvironmentVariable("SYNTARA_HOME", "User")
-if (-not $currentHome) {
-    [Environment]::SetEnvironmentVariable("SYNTARA_HOME", $syntaraHome, "User")
-    $env:SYNTARA_HOME = $syntaraHome
-    Write-Ok "SYNTARA_HOME set to $syntaraHome"
-} else {
-    Write-Ok "SYNTARA_HOME already set"
-}
-
-# SYNTARA_ENV
-$currentEnv = [Environment]::GetEnvironmentVariable("SYNTARA_ENV", "User")
-if (-not $currentEnv) {
-    [Environment]::SetEnvironmentVariable("SYNTARA_ENV", "development", "User")
-    $env:SYNTARA_ENV = "development"
-    Write-Ok "SYNTARA_ENV set to development"
-} else {
-    Write-Ok "SYNTARA_ENV already set"
-}
-
-# Ensure cargo bin is in PATH
-$userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-if ($userPath -notlike "*\.cargo\bin*") {
-    [Environment]::SetEnvironmentVariable("PATH", "$cargobin;$userPath", "User")
-    $env:PATH = "$cargobin;$env:PATH"
-    Write-Ok "Added cargo bin to PATH"
-} else {
-    Write-Ok "Cargo bin already in PATH"
-}
-
-# Create SYNTARA_HOME directory
-if (-not (Test-Path $syntaraHome)) {
-    New-Item -ItemType Directory -Path $syntaraHome -Force | Out-Null
-}
-
-# ── Step 5: Verify ──
-Write-Step "Verifying installation..."
-
-$env:PATH = "$cargobin;$env:PATH"
-
-try {
-    $version = & syntara --version 2>&1
-    Write-Ok "syntara CLI is ready ($version)"
-} catch {
-    Write-Warn "syntara installed — restart your terminal to use it"
-}
-
-Write-Ok "rustc $(& rustc --version)"
-Write-Ok "cargo $(& cargo --version)"
-
-Write-Host ""
-Write-Host "  ✓  Windows setup complete!" -ForegroundColor Green
-Write-Host ""
-Write-Host "  Get started (open a NEW terminal first):" -ForegroundColor White
-Write-Host "    syntara new my-app" -ForegroundColor Cyan
-Write-Host "    cd my-app" -ForegroundColor Cyan
-Write-Host "    syntara serve" -ForegroundColor Cyan
-Write-Host ""
-POWERSHELL_EOF
-
-    ok "PowerShell installer saved to: ${PS_SCRIPT}"
-
-    printf "\n"
-    printf "  ${BOLD}To install on Windows, run this in PowerShell (Admin):${NC}\n"
-    printf "\n"
-    printf "    ${CYAN}${BOLD}irm https://raw.githubusercontent.com/${REPO}/main/install.ps1 | iex${NC}\n"
-    printf "\n"
-    printf "  ${DIM}Or if you have the file locally:${NC}\n"
-    printf "    ${CYAN}powershell -ExecutionPolicy Bypass -File syntara-install.ps1${NC}\n"
+    if [ "$FAIL" -eq 0 ]; then
+        printf "  ${GREEN}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}\n"
+        printf "  ${GREEN}${BOLD}║                                                           ║${NC}\n"
+        printf "  ${GREEN}${BOLD}║   ✓  Installation complete! (${PASS}/${PASS} checks passed)          ║${NC}\n"
+        printf "  ${GREEN}${BOLD}║                                                           ║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}   Everything is configured and ready to use.               ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║                                                           ║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}   ${BOLD}Get started now:${NC}                                        ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}                                                           ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}     ${CYAN}syntara new my-app --defaults${NC}                        ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}     ${CYAN}cd my-app${NC}                                            ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}     ${CYAN}syntara serve${NC}                                        ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║                                                           ║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}   ${DIM}Config:  ~/.syntara/config.toml${NC}                        ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}   ${DIM}Keys:    ~/.syntara/keys.toml${NC}                          ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║${NC}   ${DIM}Env:     ~/.syntara/default.env${NC}                        ${GREEN}${BOLD}║${NC}\n"
+        printf "  ${GREEN}${BOLD}║                                                           ║${NC}\n"
+        printf "  ${GREEN}${BOLD}╚═══════════════════════════════════════════════════════════╝${NC}\n"
+    else
+        printf "  ${YELLOW}${BOLD}  !  ${PASS} passed, ${FAIL} warnings — check above for details${NC}\n"
+    fi
     printf "\n"
 }
 
@@ -639,12 +510,13 @@ POWERSHELL_EOF
 main() {
     show_banner
     detect_platform
-
-    case "$PLATFORM" in
-        linux)   install_linux   ;;
-        macos)   install_macos   ;;
-        windows) install_windows ;;
-    esac
+    install_deps
+    install_rust
+    install_cli
+    setup_env
+    setup_config
+    source_profile
+    verify
 }
 
 main

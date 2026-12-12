@@ -7,6 +7,7 @@
   <img src="https://img.shields.io/badge/Post--Quantum-ML--KEM--1024-6C63FF?style=for-the-badge" alt="Post-Quantum" />
   <img src="https://img.shields.io/badge/Databases-100+-00C853?style=for-the-badge" alt="Databases" />
   <img src="https://img.shields.io/badge/Crypto_Modes-18-FF6B6B?style=for-the-badge" alt="Crypto Modes" />
+  <img src="https://img.shields.io/badge/CSS_Frameworks-15+-E91E63?style=for-the-badge" alt="CSS Frameworks" />
   <img src="https://img.shields.io/badge/Infra_Modes-30+-FFA000?style=for-the-badge" alt="Infra Modes" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License" />
 </p>
@@ -15,7 +16,8 @@
   <img src="https://img.shields.io/badge/version-0.2.0-6C63FF?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/build-passing-brightgreen?style=flat-square" alt="Build" />
   <img src="https://img.shields.io/badge/crates-5-purple?style=flat-square" alt="Crates" />
-  <img src="https://img.shields.io/badge/CLI_Commands-21+-orange?style=flat-square" alt="CLI Commands" />
+  <img src="https://img.shields.io/badge/CLI_Commands-23+-orange?style=flat-square" alt="CLI Commands" />
+  <img src="https://img.shields.io/badge/UI_Components-19-E91E63?style=flat-square" alt="UI Components" />
   <img src="https://img.shields.io/badge/templates-48+-orange?style=flat-square" alt="Templates" />
 </p>
 
@@ -23,7 +25,7 @@
 
 <p align="center">
   <b>A production-grade, security-first full-stack web framework for Rust</b><br/>
-  <sub>100+ databases &bull; 18 crypto modes (Post-Quantum / Classical / Hybrid) &bull; 30+ infrastructure modes &bull; Laravel-inspired DX</sub>
+  <sub>100+ databases &bull; 18 crypto modes &bull; 15+ CSS frameworks &bull; 30+ infrastructure modes &bull; 19 UI components &bull; Laravel-inspired DX</sub>
 </p>
 
 ---
@@ -38,15 +40,15 @@
 
    syntara-cli          syntara-core          syntara-crypto
   +---------------+    +------------------+   +---------------------+
-  | 21 CLI cmds   |    | Axum HTTP        |   | ML-KEM-1024 KEM     |
+  | 23 CLI cmds   |    | Axum HTTP        |   | ML-KEM-1024 KEM     |
   | 48 Templates  |--->| JWT Auth         |-->| ML-DSA-87 Sigs      |
   | Code Gen      |    | RBAC Guards      |   | SLH-DSA-SHAKE       |
   | 100+ DBs      |    | Rate Limiting    |   | AES-256-GCM         |
   | 18 Crypto     |    | Email (Lettre)   |   | ChaCha20-Poly1305   |
-  | 30+ Infra     |    | Prelude DX       |   | Ed25519 / X25519    |
-  +---------------+    +------------------+   | Hybrid PQ+Classical |
-                              |               +---------------------+
-                       +------------------+   +-------------------+
+  | 15+ CSS       |    | Prelude DX       |   | Ed25519 / X25519    |
+  | 30+ Infra     |    +------------------+   | Hybrid PQ+Classical |
+  | 19 UI Comps   |           |               +---------------------+
+  +---------------+    +------------------+   +-------------------+
                        | syntara-orm      |   | syntara-macros    |
                        |------------------|   |-------------------|
                        | 100+ databases   |   | #[controller]     |
@@ -72,17 +74,91 @@ curl -sSf https://raw.githubusercontent.com/sahachamod/Syntera/main/install.sh |
 irm https://raw.githubusercontent.com/sahachamod/Syntera/main/install.ps1 | iex
 ```
 
-### What it does (both platforms)
+### What the installer does (fully automatic)
 
-| Step | What it installs & configures |
-|------|-------------------------------|
-| 1 | **System build tools** — gcc/make (Linux) or Visual Studio Build Tools (Windows) |
-| 2 | **Rust toolchain** — rustc + cargo via rustup |
-| 3 | **Syntara CLI** — pre-built binary or compiled from source |
-| 4 | **Environment variables** — `SYNTARA_HOME`, `SYNTARA_ENV`, cargo bin in `PATH` |
-| 5 | **Verification** — confirms everything works |
+Both installers run **7 steps** — no manual configuration needed:
 
-The installer auto-detects your Linux distro (Ubuntu/Debian, Fedora/RHEL, Arch, openSUSE, Alpine) and installs the right packages. On Windows it handles Visual Studio Build Tools + Rust + environment variables automatically.
+| Step | What it does |
+|------|--------------|
+| **[1/7] System Dependencies** | gcc/make (Linux), Xcode + Homebrew (macOS), or VS Build Tools (Windows) |
+| **[2/7] Rust Toolchain** | Installs rustc + cargo via rustup |
+| **[3/7] Syntara CLI** | Pre-built binary or compiled from source |
+| **[4/7] Environment Variables** | Auto-sets `PATH`, `SYNTARA_HOME`, `SYNTARA_ENV`, `SYNTARA_LOG_LEVEL`, `SYNTARA_CRYPTO_MODE`, `SYNTARA_DEFAULT_DB` — written to shell profile AND active in current session |
+| **[5/7] Global Configuration** | Auto-generates `~/.syntara/config.toml` (defaults), `~/.syntara/default.env` (template), `~/.syntara/keys.toml` (security keys, chmod 600) |
+| **[6/7] Activate Environment** | Sources everything — no "open new terminal" needed |
+| **[7/7] Verification** | 8-point check: rustc, cargo, syntara CLI, config.toml, default.env, keys.toml, SYNTARA_HOME, SYNTARA_ENV |
+
+### Auto-generated security keys
+
+The installer generates **4 cryptographic security keys** using `/dev/urandom` (Linux/macOS) or `System.Security.Cryptography` (Windows):
+
+| Key | Stored In | Purpose |
+|-----|-----------|---------|
+| `APP_KEY` | `~/.syntara/keys.toml`, `~/.syntara/default.env` | Application encryption key |
+| `JWT_SECRET` | `~/.syntara/keys.toml`, `~/.syntara/default.env` | JWT token signing |
+| `SESSION_SECRET` | `~/.syntara/keys.toml`, `~/.syntara/default.env` | Session encryption |
+| `CSRF_SECRET` | `~/.syntara/keys.toml`, `~/.syntara/default.env` | CSRF token generation |
+
+### Auto-generated global config (`~/.syntara/config.toml`)
+
+```toml
+[environment]
+default = "development"
+log_level = "info"
+
+[defaults]
+database = "postgres"
+css_framework = "tailwind"
+crypto_mode = "pqc-mlkem1024-mldsa87"
+infra_mode = "fullstack"
+
+[defaults.crypto]
+kem = "ml-kem-1024"
+sign = "ml-dsa-87"
+cipher = "aes-256-gcm"
+
+[defaults.database]
+host = "127.0.0.1"
+port = 5432
+
+[security]
+app_key = "<auto-generated-64-hex>"
+jwt_secret = "<auto-generated-128-hex>"
+session_secret = "<auto-generated-96-hex>"
+csrf_secret = "<auto-generated-64-hex>"
+password_algorithm = "argon2"
+
+[cli]
+color = true
+verbose = false
+
+[telemetry]
+enabled = false
+```
+
+### Environment variables set automatically
+
+| Variable | Default Value | Description |
+|----------|--------------|-------------|
+| `PATH` | `~/.cargo/bin:$PATH` | Rust + Syntara binaries |
+| `SYNTARA_HOME` | `~/.syntara` | Global config directory |
+| `SYNTARA_ENV` | `development` | Active environment |
+| `SYNTARA_LOG_LEVEL` | `info` | Log verbosity |
+| `SYNTARA_CRYPTO_MODE` | `pqc-mlkem1024-mldsa87` | Default crypto mode |
+| `SYNTARA_DEFAULT_DB` | `postgres` | Default database |
+
+### Platform support
+
+| Platform | Package Manager | Architecture |
+|----------|----------------|--------------|
+| Ubuntu / Debian | apt | x86_64, aarch64 |
+| Fedora / RHEL | dnf | x86_64, aarch64 |
+| Arch Linux | pacman | x86_64, aarch64 |
+| CentOS / RHEL | yum | x86_64, aarch64 |
+| openSUSE | zypper | x86_64, aarch64 |
+| Alpine Linux | apk | x86_64, aarch64 |
+| macOS | Homebrew | Intel (x86_64), Apple Silicon (arm64) |
+| Windows | PowerShell | x86_64 |
 
 <details>
 <summary><b>Other installation methods</b></summary>
@@ -120,10 +196,10 @@ syntara doctor
 ## Quick Start
 
 ```bash
-# Create a new project (interactive — choose DB, crypto, infra)
+# Create a new project (interactive — choose DB, crypto, CSS, infra)
 syntara new my-app
 
-# Or create with recommended defaults (PostgreSQL + ML-KEM-1024 + Full Stack)
+# Or create with recommended defaults (PostgreSQL + Tailwind + ML-KEM-1024 + Full Stack)
 syntara new my-app --defaults
 
 # Navigate and serve
@@ -149,6 +225,43 @@ syntara-orm    = { git = "https://github.com/sahachamod/Syntera.git", branch = "
 // Single import gives you everything
 use syntara_core::prelude::*;
 ```
+
+---
+
+## CSS / UI Frameworks (15+)
+
+Syntara lets you choose your CSS framework during project creation (`syntara new`) or initialization (`syntara init`). The selected framework configures npm dependencies, Vite plugins, and all generated UI components automatically.
+
+<div align="center">
+
+```
+╔══════════════════════════════════════════════════════════════════════╗
+║                     CSS / UI FRAMEWORKS                              ║
+╠══════════════════════════════════════════════════════════════════════╣
+║                                                                      ║
+║  UTILITY-FIRST                                                       ║
+║  > Tailwind CSS [Recommended]                                        ║
+║    UnoCSS                                                            ║
+║    Windi CSS                                                         ║
+║                                                                      ║
+║  COMPONENT FRAMEWORKS                                                ║
+║    Bootstrap 5          Semantic UI (Fomantic)                       ║
+║    Bulma                Primer CSS (GitHub)                          ║
+║                                                                      ║
+║  MODERN / MINIMAL                                                    ║
+║    Pico CSS             Water.css           Simple.css               ║
+║    Open Props           MVP.css                                      ║
+║                                                                      ║
+║  PREPROCESSORS                                                       ║
+║    Sass / SCSS          PostCSS (with plugins)                       ║
+║                                                                      ║
+║  NONE                                                                ║
+║    Plain CSS (no framework)                                          ║
+║                                                                      ║
+╚══════════════════════════════════════════════════════════════════════╝
+```
+
+</div>
 
 ---
 
@@ -419,28 +532,15 @@ Each mode auto-generates the appropriate:
  ║       Cloud-Managed            Embedded                              ║
  ║       Legacy & Enterprise                                            ║
  ║                                                                      ║
- ║   ? Select Relational (SQL) database:                                ║
- ║     > PostgreSQL [Recommended]   CockroachDB                         ║
- ║       MySQL                      TiDB                                ║
- ║       MariaDB                    YugabyteDB                          ║
- ║       SQLite                     Amazon Aurora                       ║
- ║       Microsoft SQL Server       SAP HANA                            ║
- ║       Oracle Database            ... 10 more                         ║
- ║                                                                      ║
  ║   ? Select cryptography category:                                    ║
  ║     > POST-QUANTUM    CLASSICAL    HYBRID    ADVANCED                ║
  ║                                                                      ║
- ║   ? Select POST-QUANTUM algorithm:                                   ║
- ║     > ML-KEM-1024 + ML-DSA-87 [Recommended]                         ║
- ║       ML-KEM-768  + ML-DSA-65                                        ║
- ║       ML-KEM-512  + ML-DSA-44                                        ║
- ║       SLH-DSA-SHAKE-256f                                             ║
- ║       SLH-DSA-SHAKE-256s                                             ║
- ║                                                                      ║
  ║   ? Select infrastructure category:                                  ║
- ║     > Full Automation    Cloud Infrastructure                        ║
- ║       Containerization   Configuration Management                    ║
- ║       Server Deployment  Development & Testing                       ║
+ ║     > Full Automation    Containerization    Cloud Infrastructure    ║
+ ║                                                                      ║
+ ║   ? Select CSS / UI framework category:                              ║
+ ║     > Utility-First    Component Frameworks    Modern / Minimal     ║
+ ║       Preprocessors    None                                          ║
  ║                                                                      ║
  ║   ████████████████████████████████████████ 100%                      ║
  ║                                                                      ║
@@ -449,10 +549,9 @@ Each mode auto-generates the appropriate:
  ║   ⚙  Configuration:                                                  ║
  ║      Database:       postgres (postgres)                              ║
  ║      Crypto:         pqc-mlkem1024-mldsa87                            ║
- ║        KEM:          ml-kem-1024                                      ║
- ║        Signature:    ml-dsa-87                                        ║
- ║        Cipher:       aes-256-gcm                                      ║
+ ║      CSS Framework:  tailwind                                         ║
  ║      Infrastructure: fullstack                                        ║
+ ║      Security Keys:  4 keys (auto-generated)                          ║
  ║                                                                      ║
  ╚══════════════════════════════════════════════════════════════════════╝
 ```
@@ -467,8 +566,10 @@ Each mode auto-generates the appropriate:
 
 | Command | Description |
 |---------|-------------|
-| `syntara new <name>` | Create a new project (interactive setup) |
+| `syntara new <name>` | Create a new project (interactive: DB, crypto, CSS, infra) |
 | `syntara new <name> --defaults` | Create with recommended defaults |
+| `syntara init` | Initialize Syntara in existing project (interactive: DB, crypto, CSS) |
+| `syntara init --defaults` | Initialize with recommended defaults |
 | `syntara serve` | Start development server (default port 3000) |
 | `syntara serve --port 8080` | Start on custom port |
 | `syntara build` | Compile optimized production binary |
@@ -480,7 +581,6 @@ Each mode auto-generates the appropriate:
 | `syntara routes` | List all registered routes |
 | `syntara routes --json` | Output routes as JSON |
 | `syntara info` | Display framework & system information |
-| `syntara init` | Initialize Syntara in existing project |
 | `syntara clean` | Remove build artifacts |
 | `syntara clean --all` | Remove all artifacts + node_modules + target |
 | `syntara update` | Check for framework updates |
@@ -554,7 +654,7 @@ Each mode auto-generates the appropriate:
 | `syntara generate progress` | `createProgressBar` | Progress bar with percentage |
 | `syntara generate skeleton` | `createSkeleton` | Skeleton loader (text, circle, rect) |
 
-All UI components are generated to `frontend/src/components/ui/` and support the project's configured CSS framework.
+All UI components are generated to `frontend/src/components/ui/` and adapt to the project's configured CSS framework.
 
 ### Database Commands — `syntara db`
 
@@ -656,7 +756,7 @@ All UI components are generated to `frontend/src/components/ui/` and support the
 my-app/
 ├── Cargo.toml                        # Dependencies & build config
 ├── syntara.toml                      # Framework configuration
-├── .env                              # Environment variables
+├── .env                              # Environment variables (auto-generated keys)
 │
 ├── src/                              # ── Rust Source (compiled) ──
 │   ├── main.rs                       # Entry point
@@ -694,6 +794,7 @@ my-app/
 ├── storage/                          # Logs, cache, uploads
 ├── tests/                            # Unit, integration, e2e tests
 ├── frontend/                         # SPA frontend (Vite)
+│   └── src/components/ui/           # Generated UI components (19)
 │
 ├── docker/                           # Docker configs (if selected)
 ├── infra/                            # Terraform + Ansible (if selected)
@@ -761,27 +862,51 @@ assert!(PqcSigner::verify(b"important data", &signature, &sign_pk)?);
 
 ## Generated Configuration
 
-When you run `syntara new`, the CLI generates fully configured files:
+When you run `syntara new`, the CLI generates fully configured files with **auto-generated security keys**:
 
-### `.env`
+### `.env` (auto-generated)
 ```env
+APP_NAME=my-app
+APP_ENV=development
+APP_PORT=3000
+APP_KEY=syntara_<64-hex>          # Auto-generated
+APP_DEBUG=true
+
+JWT_SECRET=<128-hex>              # Auto-generated
+JWT_EXPIRY=3600
+SESSION_SECRET=<96-hex>           # Auto-generated
+SESSION_LIFETIME=86400
+CSRF_SECRET=<64-hex>              # Auto-generated
+
 DB_DRIVER=postgres
 DB_TYPE=postgres
-DB_CONNECTION_STRING=postgres://{user}:{pass}@{host}:{port}/{db}
 DB_HOST=127.0.0.1
 DB_PORT=5432
+DB_NAME=syntara_db
 
 CRYPTO_MODE=pqc-mlkem1024-mldsa87
 CRYPTO_KEM=ml-kem-1024
 CRYPTO_SIGN=ml-dsa-87
 CRYPTO_CIPHER=aes-256-gcm
+
+CSS_FRAMEWORK=tailwind
+
+LOG_LEVEL=info
+CORS_ORIGIN=*
+RATE_LIMIT_WINDOW=60
+RATE_LIMIT_MAX=100
 ```
 
 ### `syntara.toml`
 ```toml
+[app]
+name = "my-app"
+version = "0.1.0"
+port = 3000
+
 [database]
-type = "postgres"
 driver = "postgres"
+type = "postgres"
 host = "127.0.0.1"
 port = 5432
 
@@ -790,6 +915,14 @@ mode = "pqc-mlkem1024-mldsa87"
 kem = "ml-kem-1024"
 sign = "ml-dsa-87"
 cipher = "aes-256-gcm"
+
+[frontend]
+css_framework = "tailwind"
+
+[security]
+cors_origin = "*"
+rate_limit_window = 60
+rate_limit_max = 100
 ```
 
 ---
@@ -800,7 +933,7 @@ cipher = "aes-256-gcm"
 
 | Crate | Purpose |
 |-------|---------|
-| **syntara-cli** | CLI tool: project scaffolding, code generation, 21 commands |
+| **syntara-cli** | CLI tool: project scaffolding, code generation, 23+ commands |
 | **syntara-core** | HTTP framework: Axum, JWT auth, RBAC, rate limiting, email |
 | **syntara-crypto** | Cryptography: ML-KEM, ML-DSA, SLH-DSA, AES, ChaCha20, Ed25519 |
 | **syntara-orm** | Database: multi-driver ORM, migrations, query builder |
@@ -829,7 +962,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ---
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=14&pause=1000&color=6C63FF&center=true&vCenter=true&width=600&lines=Built+with+%E2%9D%A4%EF%B8%8F+and+Rust+%F0%9F%A6%80;Quantum-resistant+by+default+%F0%9F%94%90;100%2B+databases.+18+crypto+modes.+30%2B+infra+modes.;Ship+faster.+Stay+secure.+%F0%9F%9A%80" alt="Footer" />
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=14&pause=1000&color=6C63FF&center=true&vCenter=true&width=600&lines=Built+with+%E2%9D%A4%EF%B8%8F+and+Rust+%F0%9F%A6%80;Quantum-resistant+by+default+%F0%9F%94%90;100%2B+databases.+15%2B+CSS.+18+crypto.+30%2B+infra.;Ship+faster.+Stay+secure.+%F0%9F%9A%80" alt="Footer" />
 </p>
 
 <p align="center">

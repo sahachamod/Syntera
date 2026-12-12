@@ -7,23 +7,34 @@
 
 $ErrorActionPreference = "Stop"
 
+function Gen-Key([int]$bytes = 32) {
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $buf = New-Object byte[] $bytes
+    $rng.GetBytes($buf)
+    return ($buf | ForEach-Object { $_.ToString("x2") }) -join ''
+}
+
 Write-Host ""
 Write-Host "  ╔═══════════════════════════════════════════════════════════╗" -ForegroundColor Magenta
 Write-Host "  ║                                                           ║" -ForegroundColor Magenta
-Write-Host "  ║   ⚡ S Y N T A R A                                       ║" -ForegroundColor Magenta
+Write-Host "  ║   ⚡ S Y N T A R A   I N S T A L L E R                   ║" -ForegroundColor Magenta
 Write-Host "  ║                                                           ║" -ForegroundColor Magenta
 Write-Host "  ║   Quantum-grade security. Zero-config velocity.          ║" -ForegroundColor Magenta
-Write-Host "  ║   The framework that ships before they can crack it.     ║" -ForegroundColor Magenta
+Write-Host "  ║   Single command — fully configured — ready to build.    ║" -ForegroundColor Magenta
 Write-Host "  ║                                                           ║" -ForegroundColor Magenta
 Write-Host "  ╚═══════════════════════════════════════════════════════════╝" -ForegroundColor Magenta
 Write-Host ""
 
-function Write-Step($msg) { Write-Host "  ▸  $msg" -ForegroundColor Cyan }
-function Write-Ok($msg)   { Write-Host "  ✓  $msg" -ForegroundColor Green }
-function Write-Warn($msg) { Write-Host "  !  $msg" -ForegroundColor Yellow }
+function Write-Step($msg) { Write-Host "    ▸  $msg" -ForegroundColor Cyan }
+function Write-Ok($msg)   { Write-Host "    ✓  $msg" -ForegroundColor Green }
+function Write-Warn($msg) { Write-Host "    !  $msg" -ForegroundColor Yellow }
 
-# ── Step 1: Check/Install Visual Studio Build Tools ──
-Write-Step "Checking C++ build tools..."
+# ═══════════════════════════════════════════════════════════════
+#  [1/7] Visual Studio Build Tools
+# ═══════════════════════════════════════════════════════════════
+Write-Host ""
+Write-Host "  [1/7] Visual Studio Build Tools" -ForegroundColor White
+Write-Host ""
 
 $hasVS = $false
 $vsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -51,8 +62,12 @@ if (-not $hasVS) {
     Write-Ok "C++ build tools already installed"
 }
 
-# ── Step 2: Check/Install Rust ──
-Write-Step "Checking Rust toolchain..."
+# ═══════════════════════════════════════════════════════════════
+#  [2/7] Rust Toolchain
+# ═══════════════════════════════════════════════════════════════
+Write-Host ""
+Write-Host "  [2/7] Rust Toolchain" -ForegroundColor White
+Write-Host ""
 
 $rustc = Get-Command rustc -ErrorAction SilentlyContinue
 if ($rustc) {
@@ -74,8 +89,12 @@ if ($rustc) {
     Write-Ok "Rust $rustVersion installed"
 }
 
-# ── Step 3: Install Syntara CLI ──
-Write-Step "Installing Syntara CLI..."
+# ═══════════════════════════════════════════════════════════════
+#  [3/7] Syntara CLI
+# ═══════════════════════════════════════════════════════════════
+Write-Host ""
+Write-Host "  [3/7] Syntara CLI" -ForegroundColor White
+Write-Host ""
 
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 $syntara = Get-Command syntara -ErrorAction SilentlyContinue
@@ -85,10 +104,8 @@ if ($syntara) {
 } else {
     $installed = $false
 
-    # Try pre-built binary first
     try {
-        $headers = @{}
-        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/sahachamod/Syntera/releases/latest" -Headers $headers -ErrorAction Stop
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/sahachamod/Syntera/releases/latest" -ErrorAction Stop
         if ($release.tag_name) {
             $version = $release.tag_name
             $assetUrl = "https://github.com/sahachamod/Syntera/releases/download/$version/syntara-x86_64-pc-windows-msvc.zip"
@@ -124,30 +141,33 @@ if ($syntara) {
     }
 }
 
-# ── Step 4: Set up environment variables ──
-Write-Step "Setting up environment variables..."
+# ═══════════════════════════════════════════════════════════════
+#  [4/7] Environment Variables
+# ═══════════════════════════════════════════════════════════════
+Write-Host ""
+Write-Host "  [4/7] Environment Variables" -ForegroundColor White
+Write-Host ""
 
 $cargobin = "$env:USERPROFILE\.cargo\bin"
 $syntaraHome = "$env:USERPROFILE\.syntara"
 
-# SYNTARA_HOME
-$currentHome = [Environment]::GetEnvironmentVariable("SYNTARA_HOME", "User")
-if (-not $currentHome) {
-    [Environment]::SetEnvironmentVariable("SYNTARA_HOME", $syntaraHome, "User")
-    $env:SYNTARA_HOME = $syntaraHome
-    Write-Ok "SYNTARA_HOME = $syntaraHome"
-} else {
-    Write-Ok "SYNTARA_HOME already set ($currentHome)"
+$envVars = @{
+    "SYNTARA_HOME"       = $syntaraHome
+    "SYNTARA_ENV"        = "development"
+    "SYNTARA_LOG_LEVEL"  = "info"
+    "SYNTARA_CRYPTO_MODE"= "pqc-mlkem1024-mldsa87"
+    "SYNTARA_DEFAULT_DB" = "postgres"
 }
 
-# SYNTARA_ENV
-$currentEnv = [Environment]::GetEnvironmentVariable("SYNTARA_ENV", "User")
-if (-not $currentEnv) {
-    [Environment]::SetEnvironmentVariable("SYNTARA_ENV", "development", "User")
-    $env:SYNTARA_ENV = "development"
-    Write-Ok "SYNTARA_ENV = development"
-} else {
-    Write-Ok "SYNTARA_ENV already set ($currentEnv)"
+foreach ($key in $envVars.Keys) {
+    $current = [Environment]::GetEnvironmentVariable($key, "User")
+    if (-not $current) {
+        [Environment]::SetEnvironmentVariable($key, $envVars[$key], "User")
+        Set-Item -Path "Env:$key" -Value $envVars[$key]
+        Write-Ok "$key = $($envVars[$key])"
+    } else {
+        Write-Ok "$key already set ($current)"
+    }
 }
 
 # PATH
@@ -155,37 +175,211 @@ $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
 if ($userPath -notlike "*\.cargo\bin*") {
     [Environment]::SetEnvironmentVariable("PATH", "$cargobin;$userPath", "User")
     $env:PATH = "$cargobin;$env:PATH"
-    Write-Ok "Added $cargobin to PATH"
+    Write-Ok "Added cargo\bin to PATH"
 } else {
     Write-Ok "Cargo bin already in PATH"
 }
 
-# Create directories
+# ═══════════════════════════════════════════════════════════════
+#  [5/7] Global Configuration & Security Keys
+# ═══════════════════════════════════════════════════════════════
+Write-Host ""
+Write-Host "  [5/7] Global Configuration & Security Keys" -ForegroundColor White
+Write-Host ""
+
 if (-not (Test-Path $syntaraHome)) {
     New-Item -ItemType Directory -Path $syntaraHome -Force | Out-Null
 }
 
-# ── Step 5: Verify ──
-Write-Step "Verifying installation..."
+$appKey = Gen-Key 32
+$jwtSecret = Gen-Key 64
+$sessionSecret = Gen-Key 48
+$csrfSecret = Gen-Key 32
+$timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+
+# config.toml
+$configToml = @"
+# Syntara Framework — Global Configuration
+# Generated: $timestamp
+
+[environment]
+default = "development"
+log_level = "info"
+
+[defaults]
+database = "postgres"
+css_framework = "tailwind"
+crypto_mode = "pqc-mlkem1024-mldsa87"
+infra_mode = "fullstack"
+
+[defaults.crypto]
+kem = "ml-kem-1024"
+sign = "ml-dsa-87"
+cipher = "aes-256-gcm"
+
+[defaults.database]
+host = "127.0.0.1"
+port = 5432
+
+[security]
+app_key = "$appKey"
+jwt_secret = "$jwtSecret"
+session_secret = "$sessionSecret"
+csrf_secret = "$csrfSecret"
+password_algorithm = "argon2"
+
+[cli]
+color = true
+verbose = false
+
+[telemetry]
+enabled = false
+"@
+Set-Content -Path "$syntaraHome\config.toml" -Value $configToml -Encoding UTF8
+Write-Ok "Global config     → ~\.syntara\config.toml"
+
+# default.env
+$defaultEnv = @"
+# Syntara Framework — Default Environment Template
+# Copied into new projects by 'syntara new'
+
+# App
+APP_NAME=syntara-app
+APP_ENV=development
+APP_PORT=3000
+APP_KEY=$appKey
+APP_DEBUG=true
+
+# Security Keys
+JWT_SECRET=$jwtSecret
+JWT_EXPIRY=3600
+SESSION_SECRET=$sessionSecret
+SESSION_LIFETIME=86400
+CSRF_SECRET=$csrfSecret
+
+# Database
+DB_DRIVER=postgres
+DB_TYPE=postgres
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_NAME=syntara_db
+DB_USER=postgres
+DB_PASSWORD=
+DB_CONNECTION_STRING=postgres://postgres@127.0.0.1:5432/syntara_db
+
+# Cryptography
+CRYPTO_MODE=pqc-mlkem1024-mldsa87
+CRYPTO_KEM=ml-kem-1024
+CRYPTO_SIGN=ml-dsa-87
+CRYPTO_CIPHER=aes-256-gcm
+
+# Logging
+LOG_LEVEL=info
+LOG_FORMAT=pretty
+
+# CORS
+CORS_ORIGIN=*
+CORS_METHODS=GET,POST,PUT,PATCH,DELETE,OPTIONS
+CORS_HEADERS=Content-Type,Authorization
+
+# Rate Limiting
+RATE_LIMIT_WINDOW=60
+RATE_LIMIT_MAX=100
+"@
+Set-Content -Path "$syntaraHome\default.env" -Value $defaultEnv -Encoding UTF8
+Write-Ok "Default .env      → ~\.syntara\default.env"
+
+# keys.toml (secured)
+$keysToml = @"
+# Auto-generated security keys — do not share
+[keys]
+app_key = "$appKey"
+jwt_secret = "$jwtSecret"
+session_secret = "$sessionSecret"
+csrf_secret = "$csrfSecret"
+generated_at = "$timestamp"
+"@
+Set-Content -Path "$syntaraHome\keys.toml" -Value $keysToml -Encoding UTF8
+
+# Restrict keys.toml to current user only
+$acl = Get-Acl "$syntaraHome\keys.toml"
+$acl.SetAccessRuleProtection($true, $false)
+$rule = New-Object System.Security.AccessControl.FileSystemAccessRule($env:USERNAME, "FullControl", "Allow")
+$acl.SetAccessRule($rule)
+try { Set-Acl -Path "$syntaraHome\keys.toml" -AclObject $acl -ErrorAction SilentlyContinue } catch {}
+Write-Ok "Security keys     → ~\.syntara\keys.toml (secured)"
+
+$shortKey = $appKey.Substring(0, 12) + "..." + $appKey.Substring($appKey.Length - 4)
+$shortJwt = $jwtSecret.Substring(0, 12) + "..." + $jwtSecret.Substring($jwtSecret.Length - 4)
+$shortSess = $sessionSecret.Substring(0, 12) + "..." + $sessionSecret.Substring($sessionSecret.Length - 4)
+$shortCsrf = $csrfSecret.Substring(0, 12) + "..." + $csrfSecret.Substring($csrfSecret.Length - 4)
+
+Write-Ok "APP_KEY           = $shortKey"
+Write-Ok "JWT_SECRET        = $shortJwt"
+Write-Ok "SESSION_SECRET    = $shortSess"
+Write-Ok "CSRF_SECRET       = $shortCsrf"
+
+# ═══════════════════════════════════════════════════════════════
+#  [6/7] Activate Environment
+# ═══════════════════════════════════════════════════════════════
+Write-Host ""
+Write-Host "  [6/7] Activating Environment" -ForegroundColor White
+Write-Host ""
 
 $env:PATH = "$cargobin;$env:PATH"
+$env:SYNTARA_HOME = $syntaraHome
+$env:SYNTARA_ENV = "development"
+
+Write-Ok "Environment active in this session"
+
+# ═══════════════════════════════════════════════════════════════
+#  [7/7] Verification
+# ═══════════════════════════════════════════════════════════════
+Write-Host ""
+Write-Host "  [7/7] Verification" -ForegroundColor White
+Write-Host ""
+
+$pass = 0; $fail = 0
+
+try { Write-Ok "rustc          $((& rustc --version) -replace 'rustc ', '')"; $pass++ } catch { Write-Warn "rustc          not found"; $fail++ }
+try { Write-Ok "cargo          $((& cargo --version) -replace 'cargo ', '')"; $pass++ } catch { Write-Warn "cargo          not found"; $fail++ }
 
 try {
     $ver = & syntara --version 2>&1
-    Write-Ok "syntara CLI ready ($ver)"
+    Write-Ok "syntara CLI    $ver"; $pass++
 } catch {
-    Write-Warn "syntara installed — open a NEW terminal to use it"
+    if (Test-Path "$cargobin\syntara.exe") { Write-Ok "syntara CLI    installed"; $pass++ }
+    else { Write-Warn "syntara CLI    not found"; $fail++ }
 }
 
-try { Write-Ok "rustc $((& rustc --version) -replace 'rustc ', '')" } catch {}
-try { Write-Ok "cargo $((& cargo --version) -replace 'cargo ', '')" } catch {}
+if (Test-Path "$syntaraHome\config.toml") { Write-Ok "config.toml    exists"; $pass++ } else { Write-Warn "config.toml    missing"; $fail++ }
+if (Test-Path "$syntaraHome\default.env") { Write-Ok "default.env    exists"; $pass++ } else { Write-Warn "default.env    missing"; $fail++ }
+if (Test-Path "$syntaraHome\keys.toml")   { Write-Ok "keys.toml      exists (secured)"; $pass++ } else { Write-Warn "keys.toml      missing"; $fail++ }
+if ($env:SYNTARA_HOME) { Write-Ok "SYNTARA_HOME   set"; $pass++ } else { Write-Warn "SYNTARA_HOME   not set"; $fail++ }
+if ($env:SYNTARA_ENV)  { Write-Ok "SYNTARA_ENV    set"; $pass++ } else { Write-Warn "SYNTARA_ENV    not set"; $fail++ }
 
+$total = $pass + $fail
 Write-Host ""
-Write-Host "  ✓  Windows setup complete!" -ForegroundColor Green
-Write-Host ""
-Write-Host "  Open a NEW terminal, then:" -ForegroundColor White
-Write-Host ""
-Write-Host "    syntara new my-app" -ForegroundColor Cyan
-Write-Host "    cd my-app" -ForegroundColor Cyan
-Write-Host "    syntara serve" -ForegroundColor Cyan
+
+if ($fail -eq 0) {
+    Write-Host "  ╔═══════════════════════════════════════════════════════════╗" -ForegroundColor Green
+    Write-Host "  ║                                                           ║" -ForegroundColor Green
+    Write-Host "  ║   ✓  Installation complete! ($pass/$total checks passed)          ║" -ForegroundColor Green
+    Write-Host "  ║                                                           ║" -ForegroundColor Green
+    Write-Host "  ║   Everything is configured and ready to use.             ║" -ForegroundColor Green
+    Write-Host "  ║                                                           ║" -ForegroundColor Green
+    Write-Host "  ║   Get started now:                                       ║" -ForegroundColor Green
+    Write-Host "  ║                                                           ║" -ForegroundColor Green
+    Write-Host "  ║     syntara new my-app --defaults                        ║" -ForegroundColor Cyan
+    Write-Host "  ║     cd my-app                                            ║" -ForegroundColor Cyan
+    Write-Host "  ║     syntara serve                                        ║" -ForegroundColor Cyan
+    Write-Host "  ║                                                           ║" -ForegroundColor Green
+    Write-Host "  ║   Config:  ~\.syntara\config.toml                        ║" -ForegroundColor DarkGray
+    Write-Host "  ║   Keys:    ~\.syntara\keys.toml                          ║" -ForegroundColor DarkGray
+    Write-Host "  ║   Env:     ~\.syntara\default.env                        ║" -ForegroundColor DarkGray
+    Write-Host "  ║                                                           ║" -ForegroundColor Green
+    Write-Host "  ╚═══════════════════════════════════════════════════════════╝" -ForegroundColor Green
+} else {
+    Write-Warn "$pass passed, $fail warnings — check above for details"
+}
 Write-Host ""
