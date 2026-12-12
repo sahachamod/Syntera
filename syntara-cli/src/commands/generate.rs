@@ -7,17 +7,27 @@ use crate::GenerateComponent;
 use crate::templates::{TemplateEngine, ComponentData};
 use super::{ensure_syntara_project, to_pascal_case, to_snake_case};
 
-fn read_css_framework() -> String {
+fn read_toml_value(key: &str) -> String {
     let content = fs::read_to_string("syntara.toml").unwrap_or_default();
     for line in content.lines() {
         let trimmed = line.trim();
-        if trimmed.starts_with("css_framework") {
+        if trimmed.starts_with(key) {
             if let Some(val) = trimmed.split('=').nth(1) {
                 return val.trim().trim_matches('"').to_string();
             }
         }
     }
-    "none".to_string()
+    String::new()
+}
+
+fn read_css_framework() -> String {
+    let v = read_toml_value("css_framework");
+    if v.is_empty() { "none".to_string() } else { v }
+}
+
+fn read_db_driver() -> String {
+    let v = read_toml_value("driver");
+    if v.is_empty() { "postgres".to_string() } else { v }
 }
 
 pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
@@ -259,8 +269,10 @@ fn generate_frontend_page(
     name: &str,
 ) -> anyhow::Result<()> {
     let css = read_css_framework();
-    let data = ComponentData::new(name).with_css(css.clone());
+    let db = read_db_driver();
+    let data = ComponentData::new(name).with_css(css.clone()).with_db(db.clone());
 
+    // ── Frontend page ──
     let js_content = engine.render(&format!("frontend/{}.js", template), &data)?;
     let page_dir = Path::new("frontend/src/pages");
     fs::create_dir_all(page_dir)?;
@@ -279,15 +291,80 @@ fn generate_frontend_page(
         }
     }
 
+    // ── Backend auth (only once, shared by signin+signup) ──
+    let auth_ctrl_path = Path::new("src/app/http/controllers/auth_controller.rs");
+    if !auth_ctrl_path.exists() {
+        // Auth controller
+        let ctrl_content = engine.render("frontend/auth_controller.rs", &data)?;
+        let ctrl_dir = Path::new("src/app/http/controllers");
+        fs::create_dir_all(ctrl_dir)?;
+        write_file(auth_ctrl_path, &ctrl_content, "auth controller", "auth")?;
+
+        // Register auth_controller module
+        let mod_path = Path::new("src/app/http/controllers/mod.rs");
+        if mod_path.exists() {
+            let mod_content = fs::read_to_string(mod_path)?;
+            if !mod_content.contains("auth_controller") {
+                let new_content = format!("pub mod auth_controller;\n{}", mod_content);
+                fs::write(mod_path, new_content)?;
+                println!(
+                    "  {} Registered {} in controllers/mod.rs",
+                    style("✓").green().bold(),
+                    style("auth_controller").cyan()
+                );
+            }
+        }
+
+        // SQL migration
+        let migration_content = engine.render("frontend/create_users_migration.sql", &data)?;
+        let mig_dir = Path::new("database/migrations");
+        fs::create_dir_all(mig_dir)?;
+        let ts = chrono::Utc::now().format("%Y%m%d%H%M%S").to_string();
+        let mig_path = mig_dir.join(format!("{}_create_users_table.sql", ts));
+        write_file(&mig_path, &migration_content, "migration", "create_users_table")?;
+
+        // Wire auth routes into api.rs
+        let api_path = Path::new("src/routes/api.rs");
+        if api_path.exists() {
+            let api_content = fs::read_to_string(api_path)?;
+            if !api_content.contains("auth_controller") {
+                let auth_import = "use crate::app::http::controllers::auth_controller;\n";
+                let route_lines = "        .post(\"/auth/register\", auth_controller::register)\n        .post(\"/auth/login\", auth_controller::login)\n        .get(\"/auth/me\", auth_controller::me)\n";
+
+                let mut new_api = format!("{}{}", auth_import, api_content);
+                if let Some(pos) = new_api.find("    router\n") {
+                    let insert_at = pos + "    router\n".len();
+                    new_api.insert_str(insert_at, route_lines);
+                }
+
+                fs::write(api_path, new_api)?;
+                println!(
+                    "  {} Wired auth routes in {}",
+                    style("✓").green().bold(),
+                    style("src/routes/api.rs").cyan()
+                );
+            }
+        }
+    }
+
     let fn_name = if template == "signin" { "renderSignIn" } else { "renderSignUp" };
     println!(
-        "\n  {} Frontend page {} generated!",
+        "\n  {} Auth page {} generated!",
         style("✅").green().bold(),
         style(to_pascal_case(name)).cyan()
     );
-    println!("    CSS framework: {}\n", style(&css).dim());
-    println!("    {}  Import in your router:", style("→").cyan());
+    println!("    CSS framework: {}", style(&css).dim());
+    println!("    Database:      {}\n", style(&db).dim());
+    println!("    {}  Frontend:", style("📁").cyan());
     println!("    import {{ {} }} from './pages/{}.js';", fn_name, to_snake_case(name));
+    println!();
+    println!("    {}  Backend API endpoints:", style("🔗").cyan());
+    println!("    POST /auth/register   Register a new user");
+    println!("    POST /auth/login      Sign in and get JWT token");
+    println!("    GET  /auth/me         Get current user (requires Bearer token)");
+    println!();
+    println!("    {}  Run the migration:", style("→").cyan());
+    println!("    syntara db migrate");
     println!();
 
     Ok(())

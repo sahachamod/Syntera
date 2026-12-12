@@ -1,0 +1,649 @@
+use syntara_core::prelude::*;
+use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
+use argon2::password_hash::rand_core::OsRng;
+use argon2::password_hash::SaltString;
+use jsonwebtoken::{encode, decode, Header, Validation, EncodingKey, DecodingKey};
+
+#[derive(Debug, Deserialize)]
+pub struct LoginRequest {
+    pub email: String,
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RegisterRequest {
+    pub name: String,
+    pub email: String,
+    pub password: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Claims {
+    pub sub: String,
+    pub email: String,
+    pub exp: usize,
+}
+
+{{#if (eq db_driver "mongodb")}}
+use mongodb::{Client, bson::{doc, Document}};
+
+async fn get_collection() -> Result<mongodb::Collection<Document>, StatusCode> {
+    let conn = std::env::var("DB_CONNECTION_STRING")
+        .unwrap_or_else(|_| "mongodb://localhost:27017".into());
+    let db_name = std::env::var("DB_DATABASE")
+        .unwrap_or_else(|_| "app".into());
+    let client = Client::with_uri_str(&conn).await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(client.database(&db_name).collection("users"))
+}
+
+pub async fn register(Json(body): Json<RegisterRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let collection = get_collection().await?;
+
+    let existing = collection.find_one(doc! { "email": &body.email }).await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if existing.is_some() {
+        return Err(StatusCode::CONFLICT);
+    }
+
+    let salt = SaltString::generate(&mut OsRng);
+    let password_hash = Argon2::default()
+        .hash_password(body.password.as_bytes(), &salt)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .to_string();
+
+    let user_doc = doc! {
+        "name": &body.name,
+        "email": &body.email,
+        "password": &password_hash,
+        "created_at": chrono::Utc::now().to_rfc3339(),
+        "updated_at": chrono::Utc::now().to_rfc3339(),
+    };
+
+    let result = collection.insert_one(user_doc).await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let user_id = result.inserted_id.as_object_id()
+        .map(|id| id.to_hex())
+        .unwrap_or_default();
+
+    let token = generate_jwt(&user_id, &body.email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": {
+            "id": user_id,
+            "name": body.name,
+            "email": body.email
+        }
+    })))
+}
+
+pub async fn login(Json(body): Json<LoginRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let collection = get_collection().await?;
+
+    let user = collection.find_one(doc! { "email": &body.email }).await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    let stored_hash = user.get_str("password")
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let parsed_hash = PasswordHash::new(stored_hash)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Argon2::default()
+        .verify_password(body.password.as_bytes(), &parsed_hash)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    let user_id = user.get_object_id("_id")
+        .map(|id| id.to_hex())
+        .unwrap_or_default();
+    let user_name = user.get_str("name").unwrap_or_default().to_string();
+    let user_email = user.get_str("email").unwrap_or_default().to_string();
+
+    let token = generate_jwt(&user_id, &user_email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": {
+            "id": user_id,
+            "name": user_name,
+            "email": user_email
+        }
+    })))
+}
+{{else if (eq db_driver "redis")}}
+use redis::AsyncCommands;
+
+async fn get_conn() -> Result<redis::aio::MultiplexedConnection, StatusCode> {
+    let url = std::env::var("DB_CONNECTION_STRING")
+        .unwrap_or_else(|_| "redis://127.0.0.1:6379".into());
+    let client = redis::Client::open(url)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    client.get_multiplexed_async_connection().await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+pub async fn register(Json(body): Json<RegisterRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let mut conn = get_conn().await?;
+
+    let exists: bool = conn.hexists("users:by_email", &body.email).await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if exists {
+        return Err(StatusCode::CONFLICT);
+    }
+
+    let salt = SaltString::generate(&mut OsRng);
+    let password_hash = Argon2::default()
+        .hash_password(body.password.as_bytes(), &salt)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .to_string();
+
+    let user_id: i64 = conn.incr("users:next_id", 1i64).await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let user_key = format!("user:{}", user_id);
+
+    redis::pipe()
+        .hset(&user_key, "id", user_id)
+        .hset(&user_key, "name", &body.name)
+        .hset(&user_key, "email", &body.email)
+        .hset(&user_key, "password", &password_hash)
+        .hset("users:by_email", &body.email, user_id)
+        .exec_async(&mut conn)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let token = generate_jwt(&user_id.to_string(), &body.email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": {
+            "id": user_id,
+            "name": body.name,
+            "email": body.email
+        }
+    })))
+}
+
+pub async fn login(Json(body): Json<LoginRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let mut conn = get_conn().await?;
+
+    let user_id: i64 = conn.hget("users:by_email", &body.email).await
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    let user_key = format!("user:{}", user_id);
+    let stored_hash: String = conn.hget(&user_key, "password").await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let user_name: String = conn.hget(&user_key, "name").await
+        .unwrap_or_default();
+    let user_email: String = conn.hget(&user_key, "email").await
+        .unwrap_or_default();
+
+    let parsed_hash = PasswordHash::new(&stored_hash)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Argon2::default()
+        .verify_password(body.password.as_bytes(), &parsed_hash)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    let token = generate_jwt(&user_id.to_string(), &user_email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": {
+            "id": user_id,
+            "name": user_name,
+            "email": user_email
+        }
+    })))
+}
+{{else if (eq db_driver "cassandra")}}
+use scylla::SessionBuilder;
+
+pub async fn register(Json(body): Json<RegisterRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let conn = std::env::var("DB_CONNECTION_STRING")
+        .unwrap_or_else(|_| "127.0.0.1:9042".into());
+    let keyspace = std::env::var("DB_DATABASE")
+        .unwrap_or_else(|_| "app".into());
+
+    let session = SessionBuilder::new()
+        .known_node(&conn)
+        .build()
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    session.use_keyspace(&keyspace, false).await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let salt = SaltString::generate(&mut OsRng);
+    let password_hash = Argon2::default()
+        .hash_password(body.password.as_bytes(), &salt)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .to_string();
+
+    let user_id = uuid::Uuid::new_v4().to_string();
+
+    session.query_unpaged(
+        "INSERT INTO users (id, name, email, password, created_at) VALUES (?, ?, ?, ?, toTimestamp(now()))",
+        (&user_id, &body.name, &body.email, &password_hash),
+    ).await.map_err(|_| StatusCode::CONFLICT)?;
+
+    let token = generate_jwt(&user_id, &body.email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": user_id, "name": body.name, "email": body.email }
+    })))
+}
+
+pub async fn login(Json(body): Json<LoginRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let conn = std::env::var("DB_CONNECTION_STRING")
+        .unwrap_or_else(|_| "127.0.0.1:9042".into());
+    let keyspace = std::env::var("DB_DATABASE")
+        .unwrap_or_else(|_| "app".into());
+
+    let session = SessionBuilder::new()
+        .known_node(&conn)
+        .build()
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    session.use_keyspace(&keyspace, false).await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let result = session.query_unpaged(
+        "SELECT id, name, email, password FROM users WHERE email = ? ALLOW FILTERING",
+        (&body.email,),
+    ).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let rows = result.into_rows_result()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let first = rows.rows::<(String, String, String, String)>()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .next()
+        .ok_or(StatusCode::UNAUTHORIZED)?
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let (user_id, user_name, user_email, stored_hash) = first;
+
+    let parsed_hash = PasswordHash::new(&stored_hash)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Argon2::default()
+        .verify_password(body.password.as_bytes(), &parsed_hash)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    let token = generate_jwt(&user_id, &user_email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": user_id, "name": user_name, "email": user_email }
+    })))
+}
+{{else if (eq db_driver "dynamodb")}}
+use aws_sdk_dynamodb::{Client as DynamoClient, types::AttributeValue};
+
+async fn get_client() -> Result<DynamoClient, StatusCode> {
+    let config = aws_config::load_defaults(aws_config::BehaviorVersion::latest()).await;
+    Ok(DynamoClient::new(&config))
+}
+
+pub async fn register(Json(body): Json<RegisterRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let client = get_client().await?;
+    let table = std::env::var("DB_DATABASE").unwrap_or_else(|_| "users".into());
+
+    let salt = SaltString::generate(&mut OsRng);
+    let password_hash = Argon2::default()
+        .hash_password(body.password.as_bytes(), &salt)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .to_string();
+
+    let user_id = uuid::Uuid::new_v4().to_string();
+
+    client.put_item()
+        .table_name(&table)
+        .item("id", AttributeValue::S(user_id.clone()))
+        .item("name", AttributeValue::S(body.name.clone()))
+        .item("email", AttributeValue::S(body.email.clone()))
+        .item("password", AttributeValue::S(password_hash))
+        .condition_expression("attribute_not_exists(email)")
+        .send()
+        .await
+        .map_err(|_| StatusCode::CONFLICT)?;
+
+    let token = generate_jwt(&user_id, &body.email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": user_id, "name": body.name, "email": body.email }
+    })))
+}
+
+pub async fn login(Json(body): Json<LoginRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let client = get_client().await?;
+    let table = std::env::var("DB_DATABASE").unwrap_or_else(|_| "users".into());
+
+    let result = client.scan()
+        .table_name(&table)
+        .filter_expression("email = :email")
+        .expression_attribute_values(":email", AttributeValue::S(body.email.clone()))
+        .send()
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let items = result.items();
+    let user = items.first().ok_or(StatusCode::UNAUTHORIZED)?;
+
+    let stored_hash = user.get("password")
+        .and_then(|v| v.as_s().ok())
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let parsed_hash = PasswordHash::new(stored_hash)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Argon2::default()
+        .verify_password(body.password.as_bytes(), &parsed_hash)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    let user_id = user.get("id").and_then(|v| v.as_s().ok()).unwrap_or(&String::new()).clone();
+    let user_name = user.get("name").and_then(|v| v.as_s().ok()).unwrap_or(&String::new()).clone();
+    let user_email = user.get("email").and_then(|v| v.as_s().ok()).unwrap_or(&String::new()).clone();
+
+    let token = generate_jwt(&user_id, &user_email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": user_id, "name": user_name, "email": user_email }
+    })))
+}
+{{else if (eq db_driver "couchdb")}}
+use reqwest::Client as HttpClient;
+
+fn couch_url() -> (String, String) {
+    let base = std::env::var("DB_CONNECTION_STRING")
+        .unwrap_or_else(|_| "http://admin:password@127.0.0.1:5984".into());
+    let db = std::env::var("DB_DATABASE").unwrap_or_else(|_| "app".into());
+    (base, db)
+}
+
+pub async fn register(Json(body): Json<RegisterRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let (base, db) = couch_url();
+    let http = HttpClient::new();
+
+    let salt = SaltString::generate(&mut OsRng);
+    let password_hash = Argon2::default()
+        .hash_password(body.password.as_bytes(), &salt)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .to_string();
+
+    let user_id = uuid::Uuid::new_v4().to_string();
+    let doc = json!({
+        "_id": user_id,
+        "type": "user",
+        "name": body.name,
+        "email": body.email,
+        "password": password_hash,
+        "created_at": chrono::Utc::now().to_rfc3339()
+    });
+
+    http.put(format!("{}/{}/{}", base, db, user_id))
+        .json(&doc)
+        .send()
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .error_for_status()
+        .map_err(|_| StatusCode::CONFLICT)?;
+
+    let token = generate_jwt(&user_id, &body.email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": user_id, "name": body.name, "email": body.email }
+    })))
+}
+
+pub async fn login(Json(body): Json<LoginRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let (base, db) = couch_url();
+    let http = HttpClient::new();
+
+    let query = json!({
+        "selector": { "type": "user", "email": body.email },
+        "limit": 1
+    });
+
+    let resp: JsonValue = http.post(format!("{}/{}/_find", base, db))
+        .json(&query)
+        .send()
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .json()
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let user = resp["docs"].as_array()
+        .and_then(|a| a.first())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    let stored_hash = user["password"].as_str().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let parsed_hash = PasswordHash::new(stored_hash)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Argon2::default()
+        .verify_password(body.password.as_bytes(), &parsed_hash)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    let user_id = user["_id"].as_str().unwrap_or_default().to_string();
+    let user_name = user["name"].as_str().unwrap_or_default().to_string();
+    let user_email = user["email"].as_str().unwrap_or_default().to_string();
+
+    let token = generate_jwt(&user_id, &user_email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": user_id, "name": user_name, "email": user_email }
+    })))
+}
+{{else}}
+// ── SQL Database ({{db_driver}}) via sqlx ──
+
+pub async fn register(Json(body): Json<RegisterRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let conn_string = std::env::var("DB_CONNECTION_STRING").unwrap_or_default();
+
+    let salt = SaltString::generate(&mut OsRng);
+    let password_hash = Argon2::default()
+        .hash_password(body.password.as_bytes(), &salt)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .to_string();
+
+{{#if (eq db_driver "sqlite")}}
+    let db_path = std::env::var("DB_DATABASE").unwrap_or_else(|_| "database/app.db".into());
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(5)
+        .connect(&format!("sqlite:{}", db_path))
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let result = sqlx::query(
+        "INSERT INTO users (name, email, password, created_at, updated_at) VALUES (?, ?, ?, datetime('now'), datetime('now'))"
+    )
+    .bind(&body.name)
+    .bind(&body.email)
+    .bind(&password_hash)
+    .execute(&pool)
+    .await
+    .map_err(|_| StatusCode::CONFLICT)?;
+
+    let user_id = result.last_insert_rowid().to_string();
+{{else if (eq db_driver "mysql")}}
+    let pool = sqlx::mysql::MySqlPoolOptions::new()
+        .max_connections(5)
+        .connect(&conn_string)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let result = sqlx::query(
+        "INSERT INTO users (name, email, password, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())"
+    )
+    .bind(&body.name)
+    .bind(&body.email)
+    .bind(&password_hash)
+    .execute(&pool)
+    .await
+    .map_err(|_| StatusCode::CONFLICT)?;
+
+    let user_id = result.last_insert_id().to_string();
+{{else if (eq db_driver "mariadb")}}
+    let pool = sqlx::mysql::MySqlPoolOptions::new()
+        .max_connections(5)
+        .connect(&conn_string)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let result = sqlx::query(
+        "INSERT INTO users (name, email, password, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())"
+    )
+    .bind(&body.name)
+    .bind(&body.email)
+    .bind(&password_hash)
+    .execute(&pool)
+    .await
+    .map_err(|_| StatusCode::CONFLICT)?;
+
+    let user_id = result.last_insert_id().to_string();
+{{else}}
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(5)
+        .connect(&conn_string)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let row = sqlx::query_as::<_, (i64,)>(
+        "INSERT INTO users (name, email, password, created_at, updated_at) VALUES ($1, $2, $3, NOW(), NOW()) RETURNING id"
+    )
+    .bind(&body.name)
+    .bind(&body.email)
+    .bind(&password_hash)
+    .fetch_one(&pool)
+    .await
+    .map_err(|_| StatusCode::CONFLICT)?;
+
+    let user_id = row.0.to_string();
+{{/if}}
+
+    let token = generate_jwt(&user_id, &body.email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": user_id, "name": body.name, "email": body.email }
+    })))
+}
+
+pub async fn login(Json(body): Json<LoginRequest>) -> Result<Json<JsonValue>, StatusCode> {
+    let conn_string = std::env::var("DB_CONNECTION_STRING").unwrap_or_default();
+
+{{#if (eq db_driver "sqlite")}}
+    let db_path = std::env::var("DB_DATABASE").unwrap_or_else(|_| "database/app.db".into());
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(5)
+        .connect(&format!("sqlite:{}", db_path))
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let row = sqlx::query_as::<_, (i64, String, String, String)>(
+        "SELECT id, name, email, password FROM users WHERE email = ?"
+    )
+{{else if (eq db_driver "mysql")}}
+    let pool = sqlx::mysql::MySqlPoolOptions::new()
+        .max_connections(5)
+        .connect(&conn_string)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let row = sqlx::query_as::<_, (i64, String, String, String)>(
+        "SELECT id, name, email, password FROM users WHERE email = ?"
+    )
+{{else if (eq db_driver "mariadb")}}
+    let pool = sqlx::mysql::MySqlPoolOptions::new()
+        .max_connections(5)
+        .connect(&conn_string)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let row = sqlx::query_as::<_, (i64, String, String, String)>(
+        "SELECT id, name, email, password FROM users WHERE email = ?"
+    )
+{{else}}
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(5)
+        .connect(&conn_string)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let row = sqlx::query_as::<_, (i64, String, String, String)>(
+        "SELECT id, name, email, password FROM users WHERE email = $1"
+    )
+{{/if}}
+    .bind(&body.email)
+    .fetch_optional(&pool)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+    .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    let (uid, user_name, user_email, stored_hash) = row;
+
+    let parsed_hash = PasswordHash::new(&stored_hash)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Argon2::default()
+        .verify_password(body.password.as_bytes(), &parsed_hash)
+        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    let user_id = uid.to_string();
+    let token = generate_jwt(&user_id, &user_email)?;
+
+    Ok(Json(json!({
+        "token": token,
+        "user": { "id": user_id, "name": user_name, "email": user_email }
+    })))
+}
+{{/if}}
+
+pub async fn me(req: axum::http::Request<axum::body::Body>) -> Result<Json<JsonValue>, StatusCode> {
+    let auth_header = req.headers()
+        .get("Authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    let secret = std::env::var("APP_KEY").unwrap_or_else(|_| "secret".into());
+    let token_data = decode::<Claims>(
+        auth_header,
+        &DecodingKey::from_secret(secret.as_bytes()),
+        &Validation::default(),
+    )
+    .map_err(|_| StatusCode::UNAUTHORIZED)?;
+
+    Ok(Json(json!({
+        "user": {
+            "id": token_data.claims.sub,
+            "email": token_data.claims.email
+        }
+    })))
+}
+
+fn generate_jwt(user_id: &str, email: &str) -> Result<String, StatusCode> {
+    let secret = std::env::var("APP_KEY").unwrap_or_else(|_| "secret".into());
+    let expiry_hours: u64 = std::env::var("JWT_EXPIRY_HOURS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(24);
+
+    let claims = Claims {
+        sub: user_id.to_string(),
+        email: email.to_string(),
+        exp: (chrono::Utc::now() + chrono::Duration::hours(expiry_hours as i64)).timestamp() as usize,
+    };
+
+    encode(
+        &Header::default(),
+        &claims,
+        &EncodingKey::from_secret(secret.as_bytes()),
+    )
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}

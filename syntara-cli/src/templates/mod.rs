@@ -70,6 +70,7 @@ pub struct ComponentData {
     pub event_name: Option<String>,
     pub api_only: bool,
     pub css_framework: String,
+    pub db_driver: String,
 }
 
 impl ComponentData {
@@ -85,6 +86,7 @@ impl ComponentData {
             event_name: None,
             api_only: false,
             css_framework: String::new(),
+            db_driver: String::new(),
         }
     }
 
@@ -100,6 +102,11 @@ impl ComponentData {
 
     pub fn with_css(mut self, css: String) -> Self {
         self.css_framework = css;
+        self
+    }
+
+    pub fn with_db(mut self, db: String) -> Self {
+        self.db_driver = db;
         self
     }
 }
@@ -221,6 +228,8 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_template_string("frontend/signin.js", include_str!("../../../templates/frontend/signin.js.hbs"))?;
         hbs.register_template_string("frontend/signup.js", include_str!("../../../templates/frontend/signup.js.hbs"))?;
         hbs.register_template_string("frontend/auth.css", include_str!("../../../templates/frontend/auth.css.hbs"))?;
+        hbs.register_template_string("frontend/auth_controller.rs", include_str!("../../../templates/frontend/auth_controller.rs.hbs"))?;
+        hbs.register_template_string("frontend/create_users_migration.sql", include_str!("../../../templates/frontend/create_users_migration.sql.hbs"))?;
 
         // ── Infrastructure templates ──
         hbs.register_template_string("docker/Dockerfile", include_str!("../../../templates/docker/Dockerfile.hbs"))?;
