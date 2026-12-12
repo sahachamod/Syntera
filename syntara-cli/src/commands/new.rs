@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use anyhow::Context;
 use console::style;
 use dialoguer::{Select, theme::ColorfulTheme};
 use indicatif::{ProgressBar, ProgressStyle};
@@ -565,48 +566,60 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     // ── Step 4: Write core project files ──
     pb.set_message("Writing project files...");
     for (template, output) in TemplateEngine::project_templates() {
-        let content = engine.render(template, &data)?;
+        let content = engine.render(template, &data)
+            .with_context(|| format!("Failed to render template: {}", template))?;
         let out_path = project_path.join(output);
         if let Some(parent) = out_path.parent() {
-            fs::create_dir_all(parent)?;
+            fs::create_dir_all(parent)
+                .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
         }
-        fs::write(&out_path, content)?;
+        fs::write(&out_path, content)
+            .with_context(|| format!("Failed to write: {}", out_path.display()))?;
     }
     pb.inc(2);
 
     // ── Step 5: Write backend app structure ──
     pb.set_message("Scaffolding backend architecture...");
     for (template, output) in TemplateEngine::backend_templates() {
-        let content = engine.render(template, &data)?;
+        let content = engine.render(template, &data)
+            .with_context(|| format!("Failed to render template: {}", template))?;
         let out_path = project_path.join(output);
         if let Some(parent) = out_path.parent() {
-            fs::create_dir_all(parent)?;
+            fs::create_dir_all(parent)
+                .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
         }
-        fs::write(&out_path, content)?;
+        fs::write(&out_path, content)
+            .with_context(|| format!("Failed to write: {}", out_path.display()))?;
     }
     pb.inc(2);
 
     // ── Step 6: Write frontend structure ──
     pb.set_message("Scaffolding frontend architecture...");
     for (template, output) in TemplateEngine::frontend_templates() {
-        let content = engine.render(template, &data)?;
+        let content = engine.render(template, &data)
+            .with_context(|| format!("Failed to render template: {}", template))?;
         let out_path = project_path.join(output);
         if let Some(parent) = out_path.parent() {
-            fs::create_dir_all(parent)?;
+            fs::create_dir_all(parent)
+                .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
         }
-        fs::write(&out_path, content)?;
+        fs::write(&out_path, content)
+            .with_context(|| format!("Failed to write: {}", out_path.display()))?;
     }
     pb.inc(1);
 
     // ── Step 7: Write resources & storage ──
     pb.set_message("Setting up resources & storage...");
     for (template, output) in TemplateEngine::resource_templates() {
-        let content = engine.render(template, &data)?;
+        let content = engine.render(template, &data)
+            .with_context(|| format!("Failed to render template: {}", template))?;
         let out_path = project_path.join(output);
         if let Some(parent) = out_path.parent() {
-            fs::create_dir_all(parent)?;
+            fs::create_dir_all(parent)
+                .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
         }
-        fs::write(&out_path, content)?;
+        fs::write(&out_path, content)
+            .with_context(|| format!("Failed to write: {}", out_path.display()))?;
     }
     for dir in &[
         "storage/app/uploads", "storage/logs", "storage/cache",
@@ -620,14 +633,18 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     // ── Step 8: Docker infrastructure ──
     if has_docker {
         pb.set_message("Generating Docker configuration...");
-        fs::create_dir_all(project_path.join("docker"))?;
+        fs::create_dir_all(project_path.join("docker"))
+            .with_context(|| "Failed to create docker directory")?;
         for (template, output) in TemplateEngine::docker_templates() {
-            let content = engine.render(template, &data)?;
+            let content = engine.render(template, &data)
+                .with_context(|| format!("Failed to render template: {}", template))?;
             let out_path = project_path.join(output);
             if let Some(parent) = out_path.parent() {
-                fs::create_dir_all(parent)?;
+                fs::create_dir_all(parent)
+                    .with_context(|| format!("Failed to create directory: {}", parent.display()))?;
             }
-            fs::write(&out_path, content)?;
+            fs::write(&out_path, content)
+                .with_context(|| format!("Failed to write: {}", out_path.display()))?;
         }
         pb.inc(1);
     }
@@ -714,10 +731,10 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
 
     // ── Step 13: Finalize ──
     pb.set_message("Finalizing...");
-    fs::write(
-        project_path.join(".env.example"),
-        fs::read_to_string(project_path.join(".env"))?,
-    )?;
+    let env_content = fs::read_to_string(project_path.join(".env"))
+        .with_context(|| format!("Failed to read {}", project_path.join(".env").display()))?;
+    fs::write(project_path.join(".env.example"), env_content)
+        .with_context(|| format!("Failed to write {}", project_path.join(".env.example").display()))?;
     pb.inc(1);
 
     pb.finish_and_clear();
