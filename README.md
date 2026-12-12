@@ -58,16 +58,67 @@
 
 ---
 
+## Installation
+
+### One-liner (Linux / macOS)
+
+```bash
+curl -sSf https://raw.githubusercontent.com/sahachamod/Syntera/main/install.sh | sh
+```
+
+This downloads the latest pre-built binary for your platform and installs it to `/usr/local/bin`.
+
+### Cargo Install (all platforms)
+
+```bash
+cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli
+```
+
+### Download Binary (manual)
+
+Pre-built binaries for every release are available on the [Releases page](https://github.com/sahachamod/Syntera/releases):
+
+| Platform | Binary |
+|----------|--------|
+| Linux x86_64 | `syntara-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux x86_64 (static) | `syntara-x86_64-unknown-linux-musl.tar.gz` |
+| Linux ARM64 | `syntara-aarch64-unknown-linux-gnu.tar.gz` |
+| macOS x86_64 (Intel) | `syntara-x86_64-apple-darwin.tar.gz` |
+| macOS ARM64 (Apple Silicon) | `syntara-aarch64-apple-darwin.tar.gz` |
+| Windows x86_64 | `syntara-x86_64-pc-windows-msvc.zip` |
+
+```bash
+# Example: download, extract, and move to PATH
+tar xzf syntara-x86_64-unknown-linux-gnu.tar.gz
+sudo mv syntara /usr/local/bin/
+```
+
+### Windows (PowerShell)
+
+```powershell
+# Option 1: Cargo
+cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli
+
+# Option 2: Download from Releases
+# Download syntara-x86_64-pc-windows-msvc.zip, extract, add to PATH
+```
+
+### Verify installation
+
+```bash
+syntara --version
+syntara doctor
+```
+
+---
+
 ## Quick Start
 
 ```bash
-# Install from GitHub
-cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli
-
-# Create a new project (interactive)
+# Create a new project (interactive — choose DB, crypto, infra)
 syntara new my-app
 
-# Create with defaults (PostgreSQL + ML-KEM-1024 + Full Stack)
+# Or create with recommended defaults (PostgreSQL + ML-KEM-1024 + Full Stack)
 syntara new my-app --defaults
 
 # Navigate and serve
@@ -79,7 +130,7 @@ syntara serve
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=16&pause=1000&color=00C853&center=true&vCenter=true&width=600&lines=Server+running+on+http://127.0.0.1:3000;Post-quantum+crypto:+ML--KEM--1024+%2B+ML--DSA--87;Environment:+development" alt="Server Running" />
 </p>
 
-### Use as a dependency
+### Use as a library dependency
 
 ```toml
 # Cargo.toml
