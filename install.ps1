@@ -158,16 +158,25 @@ if ($hasSyntara) {
 
     if (-not $installed) {
         WStep "Building Syntara CLI from source (1-3 minutes)..."
-        try {
-            & cargo install --git "https://github.com/sahachamod/Syntera.git" syntara-cli --force 2>&1 | ForEach-Object {
-                $line = $_.ToString()
-                if ($line -match "Compiling syntara|Downloading|Installing|Finished") { WStep $line }
-            }
+        WStep "You will see compilation output below:"
+        Write-Host ""
+
+        # Run cargo install directly — do NOT pipe output, let user see everything
+        & cargo install --git "https://github.com/sahachamod/Syntera.git" syntara-cli --force
+
+        Write-Host ""
+
+        # Verify it actually installed
+        $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+        if (Test-Path "$cargobin\syntara.exe") {
             WOk "Syntara CLI installed from source"
-        } catch {
-            WErr "Failed to build from source"
-            WWarn "Make sure Rust and VS Build Tools are installed, then run:"
-            WWarn "  cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli --force"
+        } else {
+            WErr "Syntara CLI build failed - syntara.exe not found"
+            WWarn "Check the error messages above."
+            WWarn "Common fixes:"
+            WWarn "  1. Install Visual Studio Build Tools (Desktop development with C++)"
+            WWarn "  2. Open a NEW PowerShell as Administrator and re-run this installer"
+            WWarn "  3. Or manually run: cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli --force"
         }
     }
 }
