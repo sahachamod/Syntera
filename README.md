@@ -463,41 +463,190 @@ Each mode auto-generates the appropriate:
 
 ## CLI Commands
 
-<div align="center">
+### Core Commands
 
 | Command | Description |
 |---------|-------------|
-| `syntara new <name>` | Create a new project with interactive setup |
+| `syntara new <name>` | Create a new project (interactive setup) |
 | `syntara new <name> --defaults` | Create with recommended defaults |
-| `syntara generate <type> <name>` | Generate components (18 types) |
-| `syntara serve` | Start development server with hot-reload |
+| `syntara serve` | Start development server (default port 3000) |
+| `syntara serve --port 8080` | Start on custom port |
 | `syntara build` | Compile optimized production binary |
+| `syntara build --docker` | Build + generate Dockerfile |
+| `syntara build --lto` | Build with link-time optimization |
 | `syntara test` | Run test suite |
-| `syntara db migrate` | Run pending database migrations |
-| `syntara db seed` | Seed database with test data |
-| `syntara db rollback` | Rollback last migration |
+| `syntara test --coverage` | Run tests with coverage report |
+| `syntara test --watch` | Watch mode — re-run on file changes |
 | `syntara routes` | List all registered routes |
-| `syntara crypto generate-keypair` | Generate encryption keypairs |
-| `syntara crypto hash` | Hash a password |
-| `syntara crypto encrypt` | Encrypt data |
-| `syntara key generate` | Generate new application key |
-| `syntara doctor` | Run health check |
-| `syntara infra docker-up` | Start Docker containers |
-| `syntara infra tf-plan` | Preview Terraform changes |
-| `syntara infra ansible-deploy` | Deploy via Ansible |
-| `syntara deploy` | Production deployment |
-| `syntara env` | Manage environment variables |
+| `syntara routes --json` | Output routes as JSON |
+| `syntara info` | Display framework & system information |
+| `syntara init` | Initialize Syntara in existing project |
+| `syntara clean` | Remove build artifacts |
+| `syntara clean --all` | Remove all artifacts + node_modules + target |
+| `syntara update` | Check for framework updates |
+| `syntara update --check` | Check only, don't update |
 | `syntara lint` | Lint project code |
+| `syntara lint --fix` | Lint and auto-fix issues |
+| `syntara format` | Format project code |
+| `syntara format --check` | Check formatting only |
+| `syntara doctor` | Diagnose common issues |
 
-</div>
+### Code Generation — `syntara generate` (alias: `syntara g`)
 
-### Generate Types (18)
+#### Backend Generators
 
-```
-controller   model       migration   middleware   service    guard
-dto          validator   event       listener     job        mail
-channel      test        seed        module       resource   policy
-```
+| Command | Description |
+|---------|-------------|
+| `syntara generate controller <name>` | Generate a controller |
+| `syntara generate controller <name> --api` | Generate an API-only controller |
+| `syntara generate model <name>` | Generate a model |
+| `syntara generate model <name> --migration` | Generate model + migration |
+| `syntara generate migration <name>` | Generate a database migration |
+| `syntara generate middleware <name>` | Generate a middleware |
+| `syntara generate service <name>` | Generate a service |
+| `syntara generate guard <name>` | Generate an auth guard |
+| `syntara generate module <name>` | Generate full module (controller + service + model + dto + migration) |
+| `syntara generate resource <name>` | Generate CRUD resource (controller + model + migration + service + dto + test) |
+| `syntara generate resource <name> --api` | Generate API-only CRUD resource |
+| `syntara generate seed <name>` | Generate a database seeder |
+| `syntara generate test <name>` | Generate a test file |
+| `syntara generate dto <name>` | Generate a data transfer object |
+| `syntara generate validator <name>` | Generate a custom validator |
+| `syntara generate event <name>` | Generate an event |
+| `syntara generate listener <name>` | Generate an event listener |
+| `syntara generate listener <name> --event <event>` | Generate listener for specific event |
+| `syntara generate job <name>` | Generate a background job |
+| `syntara generate mail <name>` | Generate a mailer |
+| `syntara generate channel <name>` | Generate a WebSocket channel |
+
+#### Frontend Layout Generators
+
+| Command | Description |
+|---------|-------------|
+| `syntara generate navbar` | Generate a navbar component |
+| `syntara generate sidebar` | Generate a sidebar component |
+| `syntara generate header` | Generate a header component |
+| `syntara generate footer` | Generate a footer component |
+| `syntara generate signin` | Generate sign-in page + auth controller + migration |
+| `syntara generate signup` | Generate sign-up page |
+
+#### UI Component Generators (19 pre-designed components)
+
+| Command | Export Function | Description |
+|---------|----------------|-------------|
+| `syntara generate button` | `createButton` | Button with variants (primary, secondary, danger, outline, ghost) |
+| `syntara generate input` | `createInput` | Text input with label, validation, password toggle |
+| `syntara generate textarea` | `createTextarea` | Textarea with character counter, auto-resize |
+| `syntara generate select` | `createSelect` | Custom dropdown with search/filter support |
+| `syntara generate checkbox` | `createCheckbox` | Styled checkbox with accent color |
+| `syntara generate radio` | `createRadioGroup` | Radio button group |
+| `syntara generate switch` | `createSwitch` | Toggle switch with animation |
+| `syntara generate slider` | `createSlider` | Range slider with value display |
+| `syntara generate datepicker` | `createDatePicker` | Date picker with calendar icon |
+| `syntara generate timepicker` | `createTimePicker` | Time picker with clock icon |
+| `syntara generate fileupload` | `createFileUpload` | Drag-and-drop file upload zone |
+| `syntara generate search` | `createSearchInput` | Search input with debounce and clear |
+| `syntara generate label` | `createLabel` | Styled label with required indicator |
+| `syntara generate tooltip` | `createTooltip` | Hover tooltip (top/bottom/left/right) |
+| `syntara generate badge` | `createBadge` | Badge with variants (success, warning, danger, info) |
+| `syntara generate avatar` | `createAvatar` | Avatar with image or initials fallback |
+| `syntara generate spinner` | `createSpinner` | Loading spinner animation |
+| `syntara generate progress` | `createProgressBar` | Progress bar with percentage |
+| `syntara generate skeleton` | `createSkeleton` | Skeleton loader (text, circle, rect) |
+
+All UI components are generated to `frontend/src/components/ui/` and support the project's configured CSS framework.
+
+### Database Commands — `syntara db`
+
+| Command | Description |
+|---------|-------------|
+| `syntara db migrate` | Run pending migrations |
+| `syntara db migrate --step 1` | Run specific number of migrations |
+| `syntara db rollback` | Rollback last migration batch |
+| `syntara db rollback --steps 3` | Rollback multiple batches |
+| `syntara db reset` | Drop all tables and re-migrate |
+| `syntara db refresh` | Reset and re-seed the database |
+| `syntara db seed` | Run database seeders |
+| `syntara db seed --class UserSeeder` | Run specific seeder |
+| `syntara db status` | Show migration status |
+| `syntara db create` | Create the database |
+| `syntara db drop` | Drop the database |
+| `syntara db drop --force` | Drop without confirmation |
+
+### Key Management — `syntara key`
+
+| Command | Description |
+|---------|-------------|
+| `syntara key generate` | Generate new application key |
+| `syntara key generate --show` | Display key only (don't write to .env) |
+| `syntara key generate --force` | Overwrite existing key |
+| `syntara key rotate` | Rotate the application key |
+| `syntara key jwt` | Generate JWT secret key |
+| `syntara key session` | Generate session secret key |
+| `syntara key csrf` | Generate CSRF secret key |
+| `syntara key all` | Generate all security keys (app + JWT + session + CSRF) |
+| `syntara key all --force` | Overwrite all existing keys |
+
+### Cryptography — `syntara crypto`
+
+| Command | Description |
+|---------|-------------|
+| `syntara crypto benchmark` | Benchmark hashing algorithms |
+| `syntara crypto hash <password>` | Hash a password (default: Argon2) |
+| `syntara crypto hash <password> -a bcrypt` | Hash with specific algorithm |
+| `syntara crypto verify <password> <hash>` | Verify password against hash |
+| `syntara crypto pqc-keygen` | Generate post-quantum keypair (default: Kyber) |
+| `syntara crypto pqc-keygen -a dilithium` | Generate Dilithium keypair |
+| `syntara crypto encrypt <data>` | Encrypt data with app key |
+| `syntara crypto decrypt <data>` | Decrypt data with app key |
+| `syntara crypto audit` | Audit project cryptography config |
+
+### Deployment — `syntara deploy`
+
+| Command | Description |
+|---------|-------------|
+| `syntara deploy docker` | Generate Docker deployment files |
+| `syntara deploy systemd` | Generate systemd service file |
+| `syntara deploy nginx --domain example.com` | Generate Nginx config |
+| `syntara deploy nginx --domain example.com --ssl` | Nginx config with SSL |
+| `syntara deploy terraform` | Deploy with Terraform |
+| `syntara deploy ansible` | Deploy with Ansible |
+
+### Infrastructure — `syntara infra`
+
+| Command | Description |
+|---------|-------------|
+| `syntara infra status` | Show infrastructure status |
+| `syntara infra docker-up` | Start Docker dev environment |
+| `syntara infra docker-up -d` | Start Docker in background |
+| `syntara infra docker-down` | Stop Docker containers |
+| `syntara infra docker-build` | Build production Docker image |
+| `syntara infra docker-logs` | View container logs |
+| `syntara infra docker-logs -f` | Follow container logs |
+| `syntara infra tf-init` | Initialize Terraform |
+| `syntara infra tf-plan` | Plan Terraform changes |
+| `syntara infra tf-apply` | Apply Terraform infrastructure |
+| `syntara infra tf-destroy` | Destroy Terraform infrastructure |
+| `syntara infra ansible-provision` | Run Ansible provisioning |
+| `syntara infra ansible-deploy` | Run Ansible deployment |
+
+### Environment — `syntara env`
+
+| Command | Description |
+|---------|-------------|
+| `syntara env show` | Show current environment variables |
+| `syntara env set <key> <value>` | Set an environment variable |
+| `syntara env unset <key>` | Remove an environment variable |
+| `syntara env validate` | Validate the .env file |
+| `syntara env setup` | Create .env from .env.example |
+
+### Plugins — `syntara plugin`
+
+| Command | Description |
+|---------|-------------|
+| `syntara plugin list` | List installed plugins |
+| `syntara plugin add <name>` | Install a plugin |
+| `syntara plugin remove <name>` | Remove a plugin |
 
 ---
 
