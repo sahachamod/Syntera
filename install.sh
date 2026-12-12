@@ -46,24 +46,20 @@ show_banner() {
 #  PLATFORM SELECTION
 # ═══════════════════════════════════════════════════════════════
 
-select_platform() {
-    printf "  ${BOLD}Select your platform:${NC}\n\n"
-    printf "    ${CYAN}1${NC})  Linux   ${DIM}(Ubuntu, Debian, Fedora, Arch, RHEL, etc.)${NC}\n"
-    printf "    ${CYAN}2${NC})  Windows ${DIM}(Windows 10/11 — generates PowerShell setup)${NC}\n"
-    printf "\n"
-
-    printf "  ${BOLD}Enter choice [1/2]: ${NC}"
-    read -r PLATFORM_CHOICE
-
-    case "$PLATFORM_CHOICE" in
-        1|linux|Linux|LINUX|"")
+detect_platform() {
+    OS="$(uname -s 2>/dev/null || echo "Unknown")"
+    case "$OS" in
+        Linux|Darwin)
             PLATFORM="linux"
+            info "Detected: ${OS} ($(uname -m))"
             ;;
-        2|windows|Windows|WINDOWS)
+        MINGW*|MSYS*|CYGWIN*)
             PLATFORM="windows"
+            info "Detected: Windows"
             ;;
         *)
-            err "Invalid choice. Please run again and select 1 or 2."
+            PLATFORM="linux"
+            info "Detected: ${OS} — proceeding with Linux setup"
             ;;
     esac
 }
@@ -479,7 +475,7 @@ POWERSHELL_EOF
 
 main() {
     show_banner
-    select_platform
+    detect_platform
 
     if [ "$PLATFORM" = "linux" ]; then
         install_linux
