@@ -124,20 +124,25 @@ if (-not $hasVS) {
     try {
         $installerUrl = "https://aka.ms/vs/17/release/vs_BuildTools.exe"
         $installerPath = "$env:TEMP\vs_BuildTools.exe"
+        $vsLogPath = "$env:TEMP\vs_buildtools_install.log"
         Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
-        Start-Process -FilePath $installerPath -ArgumentList "--quiet","--wait","--norestart","--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended" -Wait -PassThru | Out-Null
+        $proc = Start-Process -FilePath $installerPath -ArgumentList "--quiet","--wait","--norestart","--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended","--log","$vsLogPath" -Wait -PassThru
+        $exitCode = $proc.ExitCode
         Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
 
         # Re-detect: the --quiet installer can silently no-op without elevation.
         $hasVS = $null -ne (Find-VcVarsAll)
-        if ($hasVS) { WOk "Visual Studio Build Tools installed" }
-        else {
-            WErr "Visual Studio Build Tools install did not complete."
+        if ($hasVS) {
+            WOk "Visual Studio Build Tools installed"
+            if ($exitCode -eq 3010) { WWarn "A reboot is recommended to finish the install." }
+        } else {
+            WErr "Visual Studio Build Tools install did not complete (exit code $exitCode)."
+            if (Test-Path $vsLogPath) { WWarn "Installer log: $vsLogPath" }
             WWarn "Install manually: https://visualstudio.microsoft.com/visual-cpp-build-tools/"
             WWarn "Select Desktop development with C++ workload, then re-run this installer"
         }
     } catch {
-        WWarn "Could not auto-install VS Build Tools."
+        WWarn "Could not auto-install VS Build Tools: $($_.Exception.Message)"
         WWarn "Install manually: https://visualstudio.microsoft.com/visual-cpp-build-tools/"
         WWarn "Select Desktop development with C++ workload, then re-run this installer"
     }
