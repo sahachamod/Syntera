@@ -1,7 +1,7 @@
 use axum::body::Body;
-use axum::http::{Request, StatusCode};
+use axum::http::Request;
 use axum::middleware::Next;
-use axum::response::Response;
+use syntara_core::prelude::*;
 
 pub async fn handle(request: Request<Body>, next: Next) -> Result<Response, StatusCode> {
     // TODO: Implement authentication logic

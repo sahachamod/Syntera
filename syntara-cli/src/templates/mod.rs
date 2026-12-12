@@ -32,6 +32,7 @@ pub struct TemplateEngine<'a> {
 #[derive(Serialize)]
 pub struct ProjectData {
     pub project_name: String,
+    pub crate_name: String,
     pub db_type: String,
     pub crypto_mode: String,
     pub app_key: String,

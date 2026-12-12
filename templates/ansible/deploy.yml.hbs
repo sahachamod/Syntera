@@ -16,23 +16,23 @@
   tasks:
     - name: Check current app health before deploy
       uri:
-        url: "http://localhost:{{"{{"}}app_port{{"}}"}}/health"
+        url: "http://localhost:\{{app_port\}}/health"
         status_code: 200
       register: pre_health
       ignore_errors: true
 
     - name: Pull latest code
       git:
-        repo: "{{"{{"}}app_repo{{"}}"}}"
+        repo: "\{{app_repo\}}"
         dest: /opt/{{project_name}}
-        version: "{{"{{"}}app_version | default('main'){{"}}"}}"
+        version: "\{{app_version | default('main')\}}"
         force: true
       when: not (rollback | default(false))
 
     - name: Build Docker image
       community.docker.docker_image:
         name: "{{project_name}}"
-        tag: "{{"{{"}}docker_image_tag | default('latest'){{"}}"}}"
+        tag: "\{{docker_image_tag | default('latest')\}}"
         source: build
         build:
           path: /opt/{{project_name}}
@@ -66,7 +66,7 @@
 
     - name: Wait for health check
       uri:
-        url: "http://localhost:{{"{{"}}app_port{{"}}"}}/health"
+        url: "http://localhost:\{{app_port\}}/health"
         status_code: 200
       register: health
       until: health.status == 200
@@ -80,10 +80,10 @@
     - name: Record deployment
       lineinfile:
         path: /opt/{{project_name}}/deployments.log
-        line: "{{"{{"}}ansible_date_time.iso8601{{"}}"}} | tag={{"{{"}}docker_image_tag | default('latest'){{"}}"}} | host={{"{{"}}inventory_hostname{{"}}"}} | status=success"
+        line: "\{{ansible_date_time.iso8601\}} | tag=\{{docker_image_tag | default('latest')\}} | host=\{{inventory_hostname\}} | status=success"
         create: true
       ignore_errors: true
 
     - name: Verify deployment
       debug:
-        msg: "{{project_name}} deployed successfully on {{"{{"}}inventory_hostname{{"}}"}}"
+        msg: "{{project_name}} deployed successfully on \{{inventory_hostname\}}"

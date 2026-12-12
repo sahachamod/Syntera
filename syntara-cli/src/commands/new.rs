@@ -154,6 +154,7 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
 
     let data = ProjectData {
         project_name: name.to_string(),
+        crate_name: name.replace('-', "_"),
         db_type: db_type.clone(),
         crypto_mode: crypto_mode.clone(),
         app_key,

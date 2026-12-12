@@ -4,9 +4,9 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-syntara-core = "0.1"
-syntara-crypto = "0.1"
-syntara-orm = "0.1"
+syntara-core = { git = "https://github.com/sahachamod/Syntera.git", branch = "main" }
+syntara-crypto = { git = "https://github.com/sahachamod/Syntera.git", branch = "main" }
+syntara-orm = { git = "https://github.com/sahachamod/Syntera.git", branch = "main" }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -14,6 +14,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
+axum = "0.7"
+tower-http = { version = "0.6", features = ["cors"] }
 
 [profile.release]
 lto = true

@@ -8,6 +8,7 @@ pub mod jobs;
 pub mod logging;
 pub mod mail;
 pub mod middleware;
+pub mod prelude;
 pub mod request;
 pub mod response;
 pub mod router;

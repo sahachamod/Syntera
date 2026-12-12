@@ -34,7 +34,7 @@
 - name: Allow app port
   community.general.ufw:
     rule: allow
-    port: "{{"{{"}}app_port{{"}}"}}"
+    port: "\{{app_port\}}"
     proto: tcp
 
 - name: Configure fail2ban
@@ -47,8 +47,8 @@
 - name: Harden SSH config
   lineinfile:
     path: /etc/ssh/sshd_config
-    regexp: "{{"{{"}}item.regexp{{"}}"}}"
-    line: "{{"{{"}}item.line{{"}}"}}"
+    regexp: "\{{item.regexp\}}"
+    line: "\{{item.line\}}"
   loop:
     - { regexp: '^PermitRootLogin', line: 'PermitRootLogin no' }
     - { regexp: '^PasswordAuthentication', line: 'PasswordAuthentication no' }
@@ -67,8 +67,8 @@
 
 - name: Set kernel hardening parameters
   sysctl:
-    name: "{{"{{"}}item.key{{"}}"}}"
-    value: "{{"{{"}}item.value{{"}}"}}"
+    name: "\{{item.key\}}"
+    value: "\{{item.value\}}"
     sysctl_set: true
   loop:
     - { key: 'net.ipv4.conf.all.rp_filter', value: '1' }

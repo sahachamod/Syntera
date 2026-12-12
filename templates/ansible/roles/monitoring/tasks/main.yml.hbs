@@ -61,7 +61,7 @@
         "log-opts": {
           "max-size": "10m",
           "max-file": "5",
-          "tag": "{{"{{"}}{{".Name"}}{{"}}"}}"
+          "tag": "\{{{{".Name"}}\}}"
         }
       }
     dest: /etc/docker/daemon.json
@@ -75,7 +75,7 @@
     dest: /opt/monitoring/healthcheck.sh
     content: |
       #!/bin/bash
-      APP_URL="http://127.0.0.1:{{"{{"}}app_port | default(3000){{"}}"}}/health"
+      APP_URL="http://127.0.0.1:\{{app_port | default(3000)\}}/health"
       LOG="/var/log/{{project_name}}/healthcheck.log"
       TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 

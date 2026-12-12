@@ -1,5 +1,6 @@
 use tower_http::cors::{CorsLayer, Any};
 use axum::http::Method;
+use syntara_core::prelude::*;
 
 pub fn layer() -> CorsLayer {
     CorsLayer::new()

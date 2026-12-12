@@ -1,7 +1,6 @@
-use axum::Json;
-use serde_json::{json, Value};
+use syntara_core::prelude::*;
 
-pub async fn check() -> Json<Value> {
+pub async fn check() -> Json<JsonValue> {
     Json(json!({
         "status": "healthy",
         "uptime": "ok",

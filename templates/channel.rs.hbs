@@ -20,7 +20,7 @@ impl Channel for {{PascalName}}Channel {
         // ctx.broadcast(Message::text("Hello from {{PascalName}}Channel")).await?;
 
         Ok(Some(Message::text(format!(
-            r#"{{"channel":"{{snake_name}}","received":true}}"#
+            r#"\{{"channel":"{{snake_name}}","received":true\}}"#
         ))))
     }
 

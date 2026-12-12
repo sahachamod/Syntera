@@ -18,16 +18,16 @@
 
 - name: Create database user
   community.postgresql.postgresql_user:
-    name: "{{"{{"}}db_user | default('syntara'){{"}}"}}"
-    password: "{{"{{"}}db_password{{"}}"}}"
+    name: "\{{db_user | default('syntara')\}}"
+    password: "\{{db_password\}}"
     role_attr_flags: CREATEDB,NOSUPERUSER
     state: present
   become_user: postgres
 
 - name: Create database
   community.postgresql.postgresql_db:
-    name: "{{"{{"}}db_name{{"}}"}}"
-    owner: "{{"{{"}}db_user | default('syntara'){{"}}"}}"
+    name: "\{{db_name\}}"
+    owner: "\{{db_user | default('syntara')\}}"
     encoding: UTF-8
     state: present
   become_user: postgres
@@ -35,8 +35,8 @@
 - name: Configure PostgreSQL to listen on all interfaces
   lineinfile:
     path: /etc/postgresql/16/main/postgresql.conf
-    regexp: "{{ '{{' }} item.regexp {{ '}}' }}"
-    line: "{{ '{{' }} item.line {{ '}}' }}"
+    regexp: "\{{ item.regexp \}}"
+    line: "\{{ item.line \}}"
   loop:
     - { regexp: "^#?listen_addresses", line: "listen_addresses = '*'" }
     - { regexp: "^#?shared_buffers", line: "shared_buffers = '256MB'" }
@@ -68,14 +68,14 @@
 
 - name: Create database
   community.mysql.mysql_db:
-    name: "{{"{{"}}db_name{{"}}"}}"
+    name: "\{{db_name\}}"
     state: present
 
 - name: Create database user
   community.mysql.mysql_user:
-    name: "{{"{{"}}db_user | default('syntara'){{"}}"}}"
-    password: "{{"{{"}}db_password{{"}}"}}"
-    priv: "{{"{{"}}db_name{{"}}"}}.*:ALL"
+    name: "\{{db_user | default('syntara')\}}"
+    password: "\{{db_password\}}"
+    priv: "\{{db_name\}}.*:ALL"
     host: "%"
     state: present
 
@@ -102,7 +102,7 @@
 
 - name: Add MongoDB repository
   apt_repository:
-    repo: "deb https://repo.mongodb.org/apt/ubuntu {{"{{"}}ansible_distribution_release{{"}}"}}/mongodb-org/7.0 multiverse"
+    repo: "deb https://repo.mongodb.org/apt/ubuntu \{{ansible_distribution_release\}}/mongodb-org/7.0 multiverse"
     state: present
 
 - name: Install MongoDB
@@ -147,8 +147,8 @@
 - name: Configure Redis
   lineinfile:
     path: /etc/redis/redis.conf
-    regexp: "{{ '{{' }} item.regexp {{ '}}' }}"
-    line: "{{ '{{' }} item.line {{ '}}' }}"
+    regexp: "\{{ item.regexp \}}"
+    line: "\{{ item.line \}}"
   loop:
     - { regexp: "^bind ", line: "bind 127.0.0.1 -::1" }
     - { regexp: "^# maxmemory ", line: "maxmemory 128mb" }
@@ -170,18 +170,18 @@
     content: |
       #!/bin/bash
       set -euo pipefail
-      BACKUP_DIR="/opt/{{"{{"}}app_name{{"}}"}}/backups"
+      BACKUP_DIR="/opt/\{{app_name\}}/backups"
       TIMESTAMP=$(date +%Y%m%d_%H%M%S)
       mkdir -p "$BACKUP_DIR"
 
       {{#if (eq db_type "postgres")}}
-      PGPASSWORD="{{"{{"}}db_password{{"}}"}}" pg_dump -h 127.0.0.1 -U {{"{{"}}db_user | default('syntara'){{"}}"}} {{"{{"}}db_name{{"}}"}} | gzip > "$BACKUP_DIR/pg_${TIMESTAMP}.sql.gz"
+      PGPASSWORD="\{{db_password\}}" pg_dump -h 127.0.0.1 -U \{{db_user | default('syntara')\}} \{{db_name\}} | gzip > "$BACKUP_DIR/pg_${TIMESTAMP}.sql.gz"
       {{/if}}
       {{#if (eq db_type "mysql")}}
-      mysqldump -u {{"{{"}}db_user | default('syntara'){{"}}"}} -p{{"{{"}}db_password{{"}}"}} {{"{{"}}db_name{{"}}"}} | gzip > "$BACKUP_DIR/mysql_${TIMESTAMP}.sql.gz"
+      mysqldump -u \{{db_user | default('syntara')\}} -p\{{db_password\}} \{{db_name\}} | gzip > "$BACKUP_DIR/mysql_${TIMESTAMP}.sql.gz"
       {{/if}}
       {{#if (eq db_type "mongodb")}}
-      mongodump --uri="mongodb://{{"{{"}}db_user | default('syntara'){{"}}"}}:{{"{{"}}db_password{{"}}"}}@127.0.0.1:27017/{{"{{"}}db_name{{"}}"}}" --gzip --archive="$BACKUP_DIR/mongo_${TIMESTAMP}.gz"
+      mongodump --uri="mongodb://\{{db_user | default('syntara')\}}:\{{db_password\}}@127.0.0.1:27017/\{{db_name\}}" --gzip --archive="$BACKUP_DIR/mongo_${TIMESTAMP}.gz"
       {{/if}}
 
       find "$BACKUP_DIR" -name "*.gz" -mtime +7 -delete
@@ -190,10 +190,10 @@
 
 - name: Schedule daily backup
   cron:
-    name: "{{"{{"}}app_name{{"}}"}} database backup"
+    name: "\{{app_name\}} database backup"
     minute: "0"
     hour: "3"
-    job: "/opt/backup-db.sh >> /var/log/{{"{{"}}app_name{{"}}"}}/backup.log 2>&1"
+    job: "/opt/backup-db.sh >> /var/log/\{{app_name\}}/backup.log 2>&1"
     user: root
 
 # --- Handlers ---
