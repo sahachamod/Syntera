@@ -7,10 +7,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 use std::sync::Arc;
 
-pub async fn auth_guard(
-    mut request: Request<Body>,
-    next: Next,
-) -> Result<Response, SyntaraError> {
+pub async fn auth_guard(mut request: Request<Body>, next: Next) -> Result<Response, SyntaraError> {
     let jwt_manager = request
         .extensions()
         .get::<Arc<JwtManager>>()
@@ -61,28 +58,22 @@ impl RoleGuard {
         }
     }
 
-    pub async fn check(
-        self,
-        request: Request<Body>,
-        next: Next,
-    ) -> Result<Response, SyntaraError> {
+    pub async fn check(self, request: Request<Body>, next: Next) -> Result<Response, SyntaraError> {
         let user = request
             .extensions()
             .get::<AuthUser>()
             .ok_or_else(|| SyntaraError::Auth("Authentication required".into()))?;
 
         let authorized = if self.require_all {
-            self.required_roles
-                .iter()
-                .all(|r| user.has_role(r))
+            self.required_roles.iter().all(|r| user.has_role(r))
         } else {
-            self.required_roles
-                .iter()
-                .any(|r| user.has_role(r))
+            self.required_roles.iter().any(|r| user.has_role(r))
         };
 
         if !authorized {
-            return Err(SyntaraError::Forbidden("Insufficient role privileges".into()));
+            return Err(SyntaraError::Forbidden(
+                "Insufficient role privileges".into(),
+            ));
         }
 
         Ok(next.run(request).await)
@@ -110,11 +101,7 @@ impl PermissionGuard {
         }
     }
 
-    pub async fn check(
-        self,
-        request: Request<Body>,
-        next: Next,
-    ) -> Result<Response, SyntaraError> {
+    pub async fn check(self, request: Request<Body>, next: Next) -> Result<Response, SyntaraError> {
         let user = request
             .extensions()
             .get::<AuthUser>()
@@ -135,9 +122,7 @@ impl PermissionGuard {
         };
 
         if !authorized {
-            return Err(SyntaraError::Forbidden(
-                "Insufficient permissions".into(),
-            ));
+            return Err(SyntaraError::Forbidden("Insufficient permissions".into()));
         }
 
         Ok(next.run(request).await)

@@ -1,23 +1,23 @@
-pub mod new;
-pub mod generate;
-pub mod serve;
 pub mod build;
-pub mod test_cmd;
-pub mod db;
-pub mod routes;
-pub mod crypto_cmd;
-pub mod key;
-pub mod info;
-pub mod init;
 pub mod clean;
-pub mod update;
-pub mod lint;
-pub mod format;
+pub mod crypto_cmd;
+pub mod db;
+pub mod deploy;
 pub mod doctor;
 pub mod env;
-pub mod deploy;
-pub mod plugin;
+pub mod format;
+pub mod generate;
+pub mod info;
 pub mod infra;
+pub mod init;
+pub mod key;
+pub mod lint;
+pub mod new;
+pub mod plugin;
+pub mod routes;
+pub mod serve;
+pub mod test_cmd;
+pub mod update;
 
 use std::path::Path;
 
@@ -62,8 +62,8 @@ pub fn to_kebab_case(s: &str) -> String {
 pub fn to_plural(s: &str) -> String {
     if s.ends_with('s') {
         format!("{}es", s)
-    } else if s.ends_with('y') {
-        format!("{}ies", &s[..s.len() - 1])
+    } else if let Some(stripped) = s.strip_suffix('y') {
+        format!("{}ies", stripped)
     } else {
         format!("{}s", s)
     }

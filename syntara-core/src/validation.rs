@@ -47,6 +47,15 @@ impl Default for ValidationErrors {
     }
 }
 
+/// A chainable set of validation rules, built with [`validate`]. Each rule
+/// method (`required`, `email`, `min_length`, ...) checks one field and, on
+/// failure, appends a message to that field's error list — it never
+/// short-circuits, so a single field can accumulate several messages. Finish
+/// with [`RuleValidator::validate`] to get `Ok(())` or a [`SyntaraError::Validation`].
+///
+/// Note: length/range/format rules (`min_length`, `max_length`, `email`, `in_list`,
+/// `matches`) skip empty values rather than flagging them — pair them with
+/// `required` to also enforce presence.
 pub struct RuleValidator {
     errors: ValidationErrors,
 }
@@ -75,25 +84,27 @@ impl RuleValidator {
 
     pub fn min_length(mut self, field: &str, value: &str, min: usize) -> Self {
         if !value.is_empty() && value.len() < min {
-            self.errors.add(
-                field,
-                format!("{field} must be at least {min} characters"),
-            );
+            self.errors
+                .add(field, format!("{field} must be at least {min} characters"));
         }
         self
     }
 
     pub fn max_length(mut self, field: &str, value: &str, max: usize) -> Self {
         if value.len() > max {
-            self.errors.add(
-                field,
-                format!("{field} must be at most {max} characters"),
-            );
+            self.errors
+                .add(field, format!("{field} must be at most {max} characters"));
         }
         self
     }
 
-    pub fn matches(mut self, field: &str, value: &str, pattern: &regex::Regex, message: &str) -> Self {
+    pub fn matches(
+        mut self,
+        field: &str,
+        value: &str,
+        pattern: &regex::Regex,
+        message: &str,
+    ) -> Self {
         if !value.is_empty() && !pattern.is_match(value) {
             self.errors.add(field, message);
         }
@@ -169,10 +180,7 @@ fn is_valid_email(email: &str) -> bool {
         return false;
     }
     let domain_parts: Vec<&str> = domain.rsplitn(2, '.').collect();
-    if domain_parts.len() != 2 || domain_parts[0].is_empty() || domain_parts[1].is_empty() {
-        return false;
-    }
-    true
+    !(domain_parts.len() != 2 || domain_parts[0].is_empty() || domain_parts[1].is_empty())
 }
 
 pub struct Sanitizer;
@@ -234,4 +242,151 @@ impl Sanitizer {
 
 pub fn validate() -> RuleValidator {
     RuleValidator::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn required_flags_empty_or_whitespace_only() {
+        assert!(validate().required("name", "").validate().is_err());
+        assert!(validate().required("name", "   ").validate().is_err());
+        assert!(validate().required("name", "Ada").validate().is_ok());
+    }
+
+    #[test]
+    fn email_accepts_valid_addresses() {
+        for addr in ["a@b.com", "first.last@sub.example.co", "x@y.io"] {
+            assert!(
+                validate().email("email", addr).validate().is_ok(),
+                "{addr} should be valid"
+            );
+        }
+    }
+
+    #[test]
+    fn email_rejects_invalid_addresses() {
+        for addr in ["not-an-email", "a@b", "@b.com", "a@", "a@b.", "a@.com"] {
+            assert!(
+                validate().email("email", addr).validate().is_err(),
+                "{addr} should be invalid"
+            );
+        }
+    }
+
+    #[test]
+    fn email_allows_empty_value_unless_required() {
+        // `email` only validates format, not presence; combine with `required` for that.
+        assert!(validate().email("email", "").validate().is_ok());
+    }
+
+    #[test]
+    fn min_and_max_length() {
+        assert!(validate().min_length("pw", "abc", 5).validate().is_err());
+        assert!(validate().min_length("pw", "abcde", 5).validate().is_ok());
+        assert!(validate().max_length("pw", "abcdef", 5).validate().is_err());
+        assert!(validate().max_length("pw", "abcde", 5).validate().is_ok());
+    }
+
+    #[test]
+    fn in_list_checks_membership() {
+        let allowed = ["admin", "user"];
+        assert!(validate()
+            .in_list("role", "admin", &allowed)
+            .validate()
+            .is_ok());
+        assert!(validate()
+            .in_list("role", "guest", &allowed)
+            .validate()
+            .is_err());
+        assert!(validate().in_list("role", "", &allowed).validate().is_ok());
+    }
+
+    #[test]
+    fn confirmed_requires_exact_match() {
+        assert!(validate()
+            .confirmed("pw", "secret", "secret")
+            .validate()
+            .is_ok());
+        assert!(validate()
+            .confirmed("pw", "secret", "other")
+            .validate()
+            .is_err());
+    }
+
+    #[test]
+    fn min_and_max_value() {
+        assert!(validate().min_value("age", 17.0, 18.0).validate().is_err());
+        assert!(validate().min_value("age", 18.0, 18.0).validate().is_ok());
+        assert!(validate()
+            .max_value("age", 151.0, 150.0)
+            .validate()
+            .is_err());
+        assert!(validate().max_value("age", 150.0, 150.0).validate().is_ok());
+    }
+
+    #[test]
+    fn custom_rule_adds_message_when_check_fails() {
+        assert!(validate()
+            .custom("field", false, "must be true")
+            .validate()
+            .is_err());
+        assert!(validate()
+            .custom("field", true, "must be true")
+            .validate()
+            .is_ok());
+    }
+
+    #[test]
+    fn chained_rules_collect_errors_per_field() {
+        // min_length/max_length intentionally skip empty values (that's `required`'s job),
+        // so use a non-empty value that fails two independent rules at once.
+        let errors = validate()
+            .min_length("name", "ab", 5)
+            .in_list("name", "ab", &["alice", "bob"])
+            .email("email", "bad")
+            .errors();
+        assert!(!errors.is_empty());
+        assert_eq!(errors.errors.get("name").unwrap().len(), 2);
+        assert_eq!(errors.errors.get("email").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn sanitizer_trim_strips_surrounding_whitespace() {
+        assert_eq!(Sanitizer::trim("  hi  "), "hi");
+    }
+
+    #[test]
+    fn sanitizer_strip_html_removes_tags_but_keeps_text() {
+        assert_eq!(
+            Sanitizer::strip_html("<b>bold</b> and <i>italic</i>"),
+            "bold and italic"
+        );
+    }
+
+    #[test]
+    fn sanitizer_escape_html_escapes_special_characters() {
+        assert_eq!(
+            Sanitizer::escape_html("<script>alert('x')</script>&"),
+            "&lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt;&amp;"
+        );
+    }
+
+    #[test]
+    fn sanitizer_normalize_whitespace_collapses_runs() {
+        assert_eq!(Sanitizer::normalize_whitespace("a   b\t\nc"), "a b c");
+    }
+
+    #[test]
+    fn sanitizer_truncate_respects_max_len() {
+        assert_eq!(Sanitizer::truncate("hello", 10), "hello");
+        assert_eq!(Sanitizer::truncate("hello world", 5), "hello...");
+    }
+
+    #[test]
+    fn sanitizer_slug_produces_url_safe_string() {
+        assert_eq!(Sanitizer::slug("Hello, World!"), "hello-world");
+        assert_eq!(Sanitizer::slug("  multiple   spaces  "), "multiple-spaces");
+    }
 }

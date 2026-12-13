@@ -121,9 +121,6 @@ CMD ["app"]
     );
 
     fs::write("Dockerfile", dockerfile)?;
-    println!(
-        "  {} Generated Dockerfile",
-        style("✓").green().bold()
-    );
+    println!("  {} Generated Dockerfile", style("✓").green().bold());
     Ok(())
 }

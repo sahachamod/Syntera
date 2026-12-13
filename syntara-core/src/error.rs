@@ -131,3 +131,81 @@ impl IntoResponse for SyntaraError {
 pub trait ErrorHandler: Send + Sync + 'static {
     async fn handle(&self, error: SyntaraError) -> Response;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_and_error_codes_match_expected_mapping() {
+        let cases: Vec<(SyntaraError, StatusCode, &str)> = vec![
+            (
+                SyntaraError::validation_field("name", "required"),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "VALIDATION_ERROR",
+            ),
+            (
+                SyntaraError::Auth("x".into()),
+                StatusCode::UNAUTHORIZED,
+                "AUTH_ERROR",
+            ),
+            (
+                SyntaraError::Forbidden("x".into()),
+                StatusCode::FORBIDDEN,
+                "FORBIDDEN",
+            ),
+            (
+                SyntaraError::NotFound("x".into()),
+                StatusCode::NOT_FOUND,
+                "NOT_FOUND",
+            ),
+            (
+                SyntaraError::Database("x".into()),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "DATABASE_ERROR",
+            ),
+            (
+                SyntaraError::BadRequest("x".into()),
+                StatusCode::BAD_REQUEST,
+                "BAD_REQUEST",
+            ),
+            (
+                SyntaraError::RateLimit,
+                StatusCode::TOO_MANY_REQUESTS,
+                "RATE_LIMIT_EXCEEDED",
+            ),
+            (
+                SyntaraError::ServiceUnavailable("x".into()),
+                StatusCode::SERVICE_UNAVAILABLE,
+                "SERVICE_UNAVAILABLE",
+            ),
+        ];
+
+        for (err, expected_status, expected_code) in cases {
+            assert_eq!(err.status_code(), expected_status, "{err}");
+            assert_eq!(err.error_code(), expected_code, "{err}");
+        }
+    }
+
+    #[test]
+    fn into_response_status_matches_status_code() {
+        let err = SyntaraError::Forbidden("nope".into());
+        let expected = err.status_code();
+        let response = err.into_response();
+        assert_eq!(response.status(), expected);
+    }
+
+    #[test]
+    fn validation_field_wraps_single_message_for_field() {
+        let err = SyntaraError::validation_field("email", "must be valid");
+        match err {
+            SyntaraError::Validation { fields, .. } => {
+                assert_eq!(
+                    fields.get("email").unwrap(),
+                    &vec!["must be valid".to_string()]
+                );
+            }
+            _ => panic!("expected Validation variant"),
+        }
+    }
+}

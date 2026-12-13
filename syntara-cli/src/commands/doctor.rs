@@ -19,7 +19,11 @@ pub async fn execute() -> anyhow::Result<()> {
     print_check("Database configuration", check_db_config(), &mut issues);
     print_check("Crypto configuration", check_crypto_config(), &mut issues);
     print_check("Migrations directory", check_dir("migrations"), &mut issues);
-    print_check("Controllers directory", check_dir("src/controllers"), &mut issues);
+    print_check(
+        "Controllers directory",
+        check_dir("src/controllers"),
+        &mut issues,
+    );
     print_check("Models directory", check_dir("src/models"), &mut issues);
     print_check("Git repository", check_git(), &mut issues);
     print_check("Cargo.toml valid", check_cargo_toml(), &mut issues);
@@ -49,14 +53,29 @@ pub async fn execute() -> anyhow::Result<()> {
 fn print_check(name: &str, result: CheckResult, issues: &mut Vec<String>) {
     match result {
         CheckResult::Pass(msg) => {
-            println!("  {} {} {}", style("✓").green().bold(), name, style(msg).dim());
+            println!(
+                "  {} {} {}",
+                style("✓").green().bold(),
+                name,
+                style(msg).dim()
+            );
         }
         CheckResult::Warn(msg) => {
-            println!("  {} {} {}", style("⚠").yellow().bold(), name, style(&msg).yellow());
+            println!(
+                "  {} {} {}",
+                style("⚠").yellow().bold(),
+                name,
+                style(&msg).yellow()
+            );
             issues.push(format!("{}: {}", name, msg));
         }
         CheckResult::Fail(msg) => {
-            println!("  {} {} {}", style("✗").red().bold(), name, style(&msg).red());
+            println!(
+                "  {} {} {}",
+                style("✗").red().bold(),
+                name,
+                style(&msg).red()
+            );
             issues.push(format!("{}: {}", name, msg));
         }
     }
@@ -102,7 +121,10 @@ fn check_env_file() -> CheckResult {
 fn check_app_key() -> CheckResult {
     match fs::read_to_string(".env") {
         Ok(content) => {
-            if content.lines().any(|l| l.starts_with("APP_KEY=") && l.len() > 12) {
+            if content
+                .lines()
+                .any(|l| l.starts_with("APP_KEY=") && l.len() > 12)
+            {
                 CheckResult::Pass(String::new())
             } else {
                 CheckResult::Warn("Run 'syntara key generate' to set an application key".into())
@@ -115,7 +137,10 @@ fn check_app_key() -> CheckResult {
 fn check_db_config() -> CheckResult {
     match fs::read_to_string(".env") {
         Ok(content) => {
-            if content.lines().any(|l| l.starts_with("DB_DRIVER=") || l.starts_with("DB_CONNECTION=")) {
+            if content
+                .lines()
+                .any(|l| l.starts_with("DB_DRIVER=") || l.starts_with("DB_CONNECTION="))
+            {
                 CheckResult::Pass(String::new())
             } else {
                 CheckResult::Warn("No database driver configured in .env".into())

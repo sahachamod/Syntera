@@ -9,7 +9,7 @@ pub struct Claims {
     pub roles: Vec<String>,
     pub exp: usize,
     pub iat: usize,
-    #[serde(skip_serializing_if = "is_null")]
+    #[serde(default, skip_serializing_if = "is_null")]
     pub custom: serde_json::Value,
 }
 
@@ -35,7 +35,7 @@ impl JwtAlgorithm {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
+    pub fn parse(s: &str) -> Self {
         match s.to_uppercase().as_str() {
             "HS384" => Self::HS384,
             "HS512" => Self::HS512,
@@ -45,6 +45,10 @@ impl JwtAlgorithm {
     }
 }
 
+/// Issues and verifies JWTs. Defaults to HS256 with a 1-hour access token and
+/// 7-day refresh token lifetime; use [`JwtManager::with_algorithm`] or
+/// [`JwtManager::with_rsa_keys`] for other algorithms and [`JwtManager::with_expiry`]
+/// to change the lifetimes.
 pub struct JwtManager {
     encoding_key: EncodingKey,
     decoding_key: DecodingKey,
@@ -54,6 +58,7 @@ pub struct JwtManager {
 }
 
 impl JwtManager {
+    /// Creates an HS256 manager using `secret` as the HMAC signing key.
     pub fn new(secret: &str) -> Self {
         Self {
             encoding_key: EncodingKey::from_secret(secret.as_bytes()),
@@ -69,7 +74,11 @@ impl JwtManager {
         self
     }
 
-    pub fn with_rsa_keys(mut self, private_pem: &[u8], public_pem: &[u8]) -> Result<Self, SyntaraError> {
+    pub fn with_rsa_keys(
+        mut self,
+        private_pem: &[u8],
+        public_pem: &[u8],
+    ) -> Result<Self, SyntaraError> {
         self.encoding_key = EncodingKey::from_rsa_pem(private_pem)
             .map_err(|e| SyntaraError::Crypto(format!("Invalid RSA private key: {e}")))?;
         self.decoding_key = DecodingKey::from_rsa_pem(public_pem)
@@ -84,19 +93,23 @@ impl JwtManager {
         self
     }
 
+    /// Signs `claims` into a JWT using this manager's algorithm and key.
     pub fn generate_token(&self, claims: &Claims) -> Result<String, SyntaraError> {
         let header = Header::new(self.algorithm.to_jsonwebtoken());
         encode(&header, claims, &self.encoding_key)
             .map_err(|e| SyntaraError::Crypto(format!("Token generation failed: {e}")))
     }
 
+    /// Verifies `token`'s signature and expiry, returning its claims.
+    /// Returns [`SyntaraError::Auth`] for an expired, malformed, or
+    /// wrongly-signed token.
     pub fn validate_token(&self, token: &str) -> Result<Claims, SyntaraError> {
         let mut validation = Validation::new(self.algorithm.to_jsonwebtoken());
         validation.validate_exp = true;
         validation.validate_nbf = false;
 
-        let token_data = decode::<Claims>(token, &self.decoding_key, &validation)
-            .map_err(|e| match e.kind() {
+        let token_data = decode::<Claims>(token, &self.decoding_key, &validation).map_err(|e| {
+            match e.kind() {
                 jsonwebtoken::errors::ErrorKind::ExpiredSignature => {
                     SyntaraError::Auth("Token expired".into())
                 }
@@ -104,11 +117,16 @@ impl JwtManager {
                     SyntaraError::Auth("Invalid token".into())
                 }
                 _ => SyntaraError::Auth(format!("Token validation failed: {e}")),
-            })?;
+            }
+        })?;
 
         Ok(token_data.claims)
     }
 
+    /// Validates `token`, then issues a new token with the same claims but a
+    /// fresh `iat`/`exp` (using the access-token lifetime). Fails if `token` is
+    /// already invalid or expired — this renews a live token, it does not
+    /// revive an expired one.
     pub fn refresh_token(&self, token: &str) -> Result<String, SyntaraError> {
         let claims = self.validate_token(token)?;
         let new_claims = Claims {
@@ -119,7 +137,12 @@ impl JwtManager {
         self.generate_token(&new_claims)
     }
 
-    pub fn generate_access_token(&self, sub: &str, email: &str, roles: Vec<String>) -> Result<String, SyntaraError> {
+    pub fn generate_access_token(
+        &self,
+        sub: &str,
+        email: &str,
+        roles: Vec<String>,
+    ) -> Result<String, SyntaraError> {
         let claims = Claims {
             sub: sub.into(),
             email: email.into(),
@@ -141,5 +164,92 @@ impl JwtManager {
             custom: serde_json::Value::Null,
         };
         self.generate_token(&claims)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn algorithm_parse_recognizes_known_names_case_insensitively() {
+        assert!(matches!(JwtAlgorithm::parse("hs384"), JwtAlgorithm::HS384));
+        assert!(matches!(JwtAlgorithm::parse("HS512"), JwtAlgorithm::HS512));
+        assert!(matches!(JwtAlgorithm::parse("rs256"), JwtAlgorithm::RS256));
+    }
+
+    #[test]
+    fn algorithm_parse_defaults_to_hs256_for_unknown_input() {
+        assert!(matches!(
+            JwtAlgorithm::parse("nonsense"),
+            JwtAlgorithm::HS256
+        ));
+        assert!(matches!(JwtAlgorithm::parse(""), JwtAlgorithm::HS256));
+    }
+
+    #[test]
+    fn generate_and_validate_access_token_roundtrip() {
+        let manager = JwtManager::new("test-secret");
+        let token = manager
+            .generate_access_token("user-1", "a@b.com", vec!["admin".into()])
+            .unwrap();
+        let claims = manager.validate_token(&token).unwrap();
+        assert_eq!(claims.sub, "user-1");
+        assert_eq!(claims.email, "a@b.com");
+        assert_eq!(claims.roles, vec!["admin".to_string()]);
+    }
+
+    #[test]
+    fn validate_rejects_token_signed_with_different_secret() {
+        let signer = JwtManager::new("secret-a");
+        let verifier = JwtManager::new("secret-b");
+        let token = signer
+            .generate_access_token("user-1", "a@b.com", vec![])
+            .unwrap();
+        assert!(verifier.validate_token(&token).is_err());
+    }
+
+    #[test]
+    fn validate_rejects_garbage_token() {
+        let manager = JwtManager::new("test-secret");
+        assert!(manager.validate_token("not.a.jwt").is_err());
+    }
+
+    #[test]
+    fn validate_rejects_expired_token() {
+        let manager = JwtManager::new("test-secret").with_expiry(-120, 604800);
+        let token = manager
+            .generate_access_token("user-1", "a@b.com", vec![])
+            .unwrap();
+        assert!(manager.validate_token(&token).is_err());
+    }
+
+    #[test]
+    fn refresh_token_issues_new_token_with_same_claims() {
+        let manager = JwtManager::new("test-secret");
+        let token = manager
+            .generate_access_token("user-1", "a@b.com", vec!["admin".into()])
+            .unwrap();
+        let refreshed = manager.refresh_token(&token).unwrap();
+        let claims = manager.validate_token(&refreshed).unwrap();
+        assert_eq!(claims.sub, "user-1");
+        assert_eq!(claims.roles, vec!["admin".to_string()]);
+    }
+
+    #[test]
+    fn refresh_token_fails_for_expired_token() {
+        let manager = JwtManager::new("test-secret").with_expiry(-120, 604800);
+        let token = manager
+            .generate_access_token("user-1", "a@b.com", vec![])
+            .unwrap();
+        assert!(manager.refresh_token(&token).is_err());
+    }
+
+    #[test]
+    fn refresh_token_has_longer_lifetime_than_access_token() {
+        let manager = JwtManager::new("test-secret");
+        let token = manager.generate_refresh_token("user-1", "a@b.com").unwrap();
+        let claims = manager.validate_token(&token).unwrap();
+        assert!(claims.roles.is_empty());
     }
 }

@@ -70,11 +70,7 @@ impl MongoDriver {
         Ok(results)
     }
 
-    pub async fn insert_one(
-        &self,
-        collection: &str,
-        document: Document,
-    ) -> OrmResult<String> {
+    pub async fn insert_one(&self, collection: &str, document: Document) -> OrmResult<String> {
         let result = self
             .collection(collection)
             .insert_one(document)
@@ -154,11 +150,7 @@ impl MongoDriver {
         Ok(result.deleted_count)
     }
 
-    pub async fn count(
-        &self,
-        collection: &str,
-        filter: Option<Document>,
-    ) -> OrmResult<u64> {
+    pub async fn count(&self, collection: &str, filter: Option<Document>) -> OrmResult<u64> {
         self.collection(collection)
             .count_documents(filter.unwrap_or_default())
             .await
@@ -237,9 +229,7 @@ pub fn json_to_bson(value: &JsonValue) -> Bson {
             }
         }
         JsonValue::String(s) => Bson::String(s.clone()),
-        JsonValue::Array(arr) => {
-            Bson::Array(arr.iter().map(json_to_bson).collect())
-        }
+        JsonValue::Array(arr) => Bson::Array(arr.iter().map(json_to_bson).collect()),
         JsonValue::Object(obj) => {
             let mut doc = Document::new();
             for (k, v) in obj {

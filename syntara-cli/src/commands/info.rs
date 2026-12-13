@@ -9,7 +9,11 @@ pub async fn execute() -> anyhow::Result<()> {
         style("*").cyan().bold()
     );
 
-    println!("  {:<20} {}", style("Syntara Version:").bold(), env!("CARGO_PKG_VERSION"));
+    println!(
+        "  {:<20} {}",
+        style("Syntara Version:").bold(),
+        env!("CARGO_PKG_VERSION")
+    );
 
     let rust_version = Command::new("rustc")
         .arg("--version")
@@ -71,7 +75,9 @@ pub async fn execute() -> anyhow::Result<()> {
         println!("  {:<20} {}", style("Database:").bold(), db_type);
         println!("  {:<20} {}", style("Crypto:").bold(), crypto_mode);
 
-        let has_key = env.lines().any(|l| l.starts_with("APP_KEY=") && l.len() > 10);
+        let has_key = env
+            .lines()
+            .any(|l| l.starts_with("APP_KEY=") && l.len() > 10);
         println!(
             "  {:<20} {}",
             style("APP_KEY:").bold(),

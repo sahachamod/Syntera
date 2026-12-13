@@ -33,10 +33,7 @@ pub async fn execute(json: bool, method: Option<String>) -> anyhow::Result<()> {
         return Ok(());
     }
 
-    println!(
-        "\n  {} Registered Routes\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Registered Routes\n", style("*").cyan().bold());
 
     if routes.is_empty() {
         println!("  {} No routes registered.\n", style("→").dim());
@@ -71,7 +68,11 @@ pub async fn execute(json: bool, method: Option<String>) -> anyhow::Result<()> {
         );
     }
 
-    println!("\n  {} {} route(s) total.\n", style("→").dim(), routes.len());
+    println!(
+        "\n  {} {} route(s) total.\n",
+        style("→").dim(),
+        routes.len()
+    );
 
     Ok(())
 }
@@ -96,10 +97,10 @@ fn discover_routes() -> anyhow::Result<Vec<RouteEntry>> {
     if let Ok(entries) = fs::read_dir(routes_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().map_or(true, |e| e != "rs") {
+            if path.extension().is_none_or(|e| e != "rs") {
                 continue;
             }
-            if path.file_name().map_or(true, |n| n == "mod.rs") {
+            if path.file_name().is_none_or(|n| n == "mod.rs") {
                 continue;
             }
             if let Ok(content) = fs::read_to_string(&path) {
@@ -160,8 +161,12 @@ fn extract_handler(line: &str) -> Option<String> {
     if let Some(start) = line.rfind("::") {
         let before = &line[..start];
         let after = &line[start + 2..];
-        let controller = before.rsplit(|c: char| !c.is_alphanumeric() && c != '_').next()?;
-        let method = after.split(|c: char| !c.is_alphanumeric() && c != '_').next()?;
+        let controller = before
+            .rsplit(|c: char| !c.is_alphanumeric() && c != '_')
+            .next()?;
+        let method = after
+            .split(|c: char| !c.is_alphanumeric() && c != '_')
+            .next()?;
         Some(format!("{}@{}", controller, method))
     } else {
         None

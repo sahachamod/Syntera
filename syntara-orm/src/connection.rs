@@ -58,8 +58,9 @@ impl DatabaseConfig {
     }
 
     pub fn from_env() -> OrmResult<Self> {
-        let url = std::env::var("DATABASE_URL")
-            .map_err(|_| OrmError::ConfigError("DATABASE_URL environment variable not set".into()))?;
+        let url = std::env::var("DATABASE_URL").map_err(|_| {
+            OrmError::ConfigError("DATABASE_URL environment variable not set".into())
+        })?;
         Self::new(&url)
     }
 
@@ -76,7 +77,7 @@ pub enum ConnectionPool {
     MySQL(sqlx::MySqlPool),
     SQLite(sqlx::SqlitePool),
     Mongo(mongodb::Client),
-    Redis(redis::aio::ConnectionManager),
+    Redis(Box<redis::aio::ConnectionManager>),
 }
 
 impl ConnectionPool {
@@ -193,8 +194,7 @@ pub async fn connect(config: &DatabaseConfig) -> OrmResult<ConnectionPool> {
             client_options.max_pool_size = Some(config.pool.max_connections);
             client_options.connect_timeout =
                 Some(Duration::from_secs(config.pool.connect_timeout_secs));
-            client_options.max_idle_time =
-                Some(Duration::from_secs(config.pool.idle_timeout_secs));
+            client_options.max_idle_time = Some(Duration::from_secs(config.pool.idle_timeout_secs));
             let client = mongodb::Client::with_options(client_options)
                 .map_err(|e| OrmError::ConnectionFailed(e.to_string()))?;
             Ok(ConnectionPool::Mongo(client))
@@ -205,7 +205,7 @@ pub async fn connect(config: &DatabaseConfig) -> OrmResult<ConnectionPool> {
             let mgr = redis::aio::ConnectionManager::new(client)
                 .await
                 .map_err(|e| OrmError::ConnectionFailed(e.to_string()))?;
-            Ok(ConnectionPool::Redis(mgr))
+            Ok(ConnectionPool::Redis(Box::new(mgr)))
         }
     }
 }
@@ -219,24 +219,16 @@ pub trait HealthCheck {
 impl HealthCheck for ConnectionPool {
     async fn is_healthy(&self) -> bool {
         match self {
-            ConnectionPool::Postgres(pool) => {
-                sqlx::query("SELECT 1").execute(pool).await.is_ok()
-            }
-            ConnectionPool::MySQL(pool) => {
-                sqlx::query("SELECT 1").execute(pool).await.is_ok()
-            }
-            ConnectionPool::SQLite(pool) => {
-                sqlx::query("SELECT 1").execute(pool).await.is_ok()
-            }
-            ConnectionPool::Mongo(client) => {
-                client
-                    .database("admin")
-                    .run_command(mongodb::bson::doc! { "ping": 1 })
-                    .await
-                    .is_ok()
-            }
+            ConnectionPool::Postgres(pool) => sqlx::query("SELECT 1").execute(pool).await.is_ok(),
+            ConnectionPool::MySQL(pool) => sqlx::query("SELECT 1").execute(pool).await.is_ok(),
+            ConnectionPool::SQLite(pool) => sqlx::query("SELECT 1").execute(pool).await.is_ok(),
+            ConnectionPool::Mongo(client) => client
+                .database("admin")
+                .run_command(mongodb::bson::doc! { "ping": 1 })
+                .await
+                .is_ok(),
             ConnectionPool::Redis(mgr) => {
-                let mut conn = mgr.clone();
+                let mut conn = mgr.as_ref().clone();
                 redis::cmd("PING")
                     .query_async::<String>(&mut conn)
                     .await
@@ -260,10 +252,7 @@ impl ConnectionManager {
     }
 
     pub async fn register(&self, name: &str, config: DatabaseConfig) {
-        self.configs
-            .write()
-            .await
-            .insert(name.to_string(), config);
+        self.configs.write().await.insert(name.to_string(), config);
     }
 
     pub async fn connect(&self, name: &str) -> OrmResult<ConnectionPool> {
@@ -276,10 +265,9 @@ impl ConnectionManager {
 
         let config = {
             let configs = self.configs.read().await;
-            configs
-                .get(name)
-                .cloned()
-                .ok_or_else(|| OrmError::ConfigError(format!("No config registered for '{name}'")))?
+            configs.get(name).cloned().ok_or_else(|| {
+                OrmError::ConfigError(format!("No config registered for '{name}'"))
+            })?
         };
 
         let pool = connect(&config).await?;
@@ -324,5 +312,70 @@ impl ConnectionManager {
 impl Default for ConnectionManager {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pool_config_defaults_are_sane() {
+        let config = PoolConfig::default();
+        assert_eq!(config.min_connections, 2);
+        assert_eq!(config.max_connections, 10);
+        assert!(config.min_connections <= config.max_connections);
+    }
+
+    #[test]
+    fn database_config_new_infers_type_from_url() {
+        let config = DatabaseConfig::new("postgres://localhost/db").unwrap();
+        assert_eq!(config.db_type, DatabaseType::Postgres);
+        assert_eq!(config.url, "postgres://localhost/db");
+        assert!(config.database_name.is_none());
+    }
+
+    #[test]
+    fn database_config_new_rejects_unsupported_scheme() {
+        assert!(DatabaseConfig::new("ftp://localhost/db").is_err());
+    }
+
+    #[test]
+    fn with_database_name_sets_name() {
+        let config = DatabaseConfig::new("sqlite::memory:")
+            .unwrap()
+            .with_database_name("app_db");
+        assert_eq!(config.database_name.as_deref(), Some("app_db"));
+    }
+
+    #[test]
+    fn with_pool_overrides_default_pool_settings() {
+        let custom_pool = PoolConfig {
+            min_connections: 1,
+            max_connections: 5,
+            connect_timeout_secs: 10,
+            idle_timeout_secs: 60,
+            max_lifetime_secs: 300,
+        };
+        let config = DatabaseConfig::new("sqlite::memory:")
+            .unwrap()
+            .with_pool(custom_pool.clone());
+        assert_eq!(config.pool.max_connections, 5);
+    }
+
+    #[test]
+    fn from_env_or_reads_the_named_variable() {
+        let key = "SYNTARA_TEST_DATABASE_URL_FROM_ENV_OR";
+        std::env::set_var(key, "sqlite::memory:");
+        let config = DatabaseConfig::from_env_or(key).unwrap();
+        assert_eq!(config.db_type, DatabaseType::SQLite);
+        std::env::remove_var(key);
+    }
+
+    #[test]
+    fn from_env_or_errors_when_variable_is_unset() {
+        let key = "SYNTARA_TEST_DATABASE_URL_DOES_NOT_EXIST";
+        std::env::remove_var(key);
+        assert!(DatabaseConfig::from_env_or(key).is_err());
     }
 }

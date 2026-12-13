@@ -39,15 +39,13 @@ pub struct HmacSha256;
 
 impl HmacSha256 {
     pub fn sign(message: &[u8], key: &[u8]) -> Vec<u8> {
-        let mut mac =
-            Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts any key length");
+        let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts any key length");
         mac.update(message);
         mac.finalize().into_bytes().to_vec()
     }
 
     pub fn verify(message: &[u8], signature: &[u8], key: &[u8]) -> bool {
-        let mut mac =
-            Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts any key length");
+        let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts any key length");
         mac.update(message);
         mac.verify_slice(signature).is_ok()
     }

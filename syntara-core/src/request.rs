@@ -20,9 +20,9 @@ where
     type Rejection = SyntaraError;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
-        let Json(value) = Json::<T>::from_request(req, state).await.map_err(|e| {
-            SyntaraError::BadRequest(format!("Invalid JSON: {e}"))
-        })?;
+        let Json(value) = Json::<T>::from_request(req, state)
+            .await
+            .map_err(|e| SyntaraError::BadRequest(format!("Invalid JSON: {e}")))?;
 
         value.validate().map_err(|e| {
             let mut fields = std::collections::HashMap::new();
@@ -60,8 +60,8 @@ where
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         let query = parts.uri.query().unwrap_or_default();
-        let value: T =
-            serde_urlencoded::from_str(query).map_err(|e| SyntaraError::BadRequest(e.to_string()))?;
+        let value: T = serde_urlencoded::from_str(query)
+            .map_err(|e| SyntaraError::BadRequest(e.to_string()))?;
 
         value.validate().map_err(|e| {
             let mut fields = std::collections::HashMap::new();
@@ -96,10 +96,7 @@ pub fn bearer_token(headers: &HeaderMap) -> Option<String> {
 }
 
 pub fn client_ip(headers: &HeaderMap, peer_addr: Option<std::net::SocketAddr>) -> String {
-    if let Some(forwarded) = headers
-        .get("X-Forwarded-For")
-        .and_then(|v| v.to_str().ok())
-    {
+    if let Some(forwarded) = headers.get("X-Forwarded-For").and_then(|v| v.to_str().ok()) {
         if let Some(first) = forwarded.split(',').next() {
             return first.trim().to_string();
         }

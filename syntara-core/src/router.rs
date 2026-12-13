@@ -108,7 +108,11 @@ impl SyntaraRouter {
         self
     }
 
-    pub fn group(mut self, prefix: &str, builder: impl FnOnce(SyntaraRouter) -> SyntaraRouter) -> Self {
+    pub fn group(
+        mut self,
+        prefix: &str,
+        builder: impl FnOnce(SyntaraRouter) -> SyntaraRouter,
+    ) -> Self {
         let sub = SyntaraRouter {
             router: Router::new(),
             routes: Vec::new(),
@@ -148,9 +152,10 @@ impl SyntaraRouter {
             .route(&base, routing::get(move |s, q| c.clone().index(s, q)));
 
         let c = controller.clone();
-        self.router = self
-            .router
-            .route(&format!("{base}/create"), routing::get(move |s| c.clone().create(s)));
+        self.router = self.router.route(
+            &format!("{base}/create"),
+            routing::get(move |s| c.clone().create(s)),
+        );
 
         let c = controller.clone();
         self.router = self

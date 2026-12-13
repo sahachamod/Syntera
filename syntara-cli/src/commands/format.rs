@@ -10,7 +10,11 @@ pub async fn execute(check: bool) -> anyhow::Result<()> {
     println!(
         "\n  {} {} code...\n",
         style("*").cyan().bold(),
-        if check { "Checking formatting of" } else { "Formatting" }
+        if check {
+            "Checking formatting of"
+        } else {
+            "Formatting"
+        }
     );
 
     let mut args = vec!["fmt", "--all"];

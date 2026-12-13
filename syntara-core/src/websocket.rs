@@ -95,11 +95,7 @@ impl WebSocketManager {
         self.channels.iter().map(|c| c.key().clone()).collect()
     }
 
-    pub async fn handle_socket(
-        &self,
-        socket: WebSocket,
-        handler: Arc<dyn WebSocketHandler>,
-    ) {
+    pub async fn handle_socket(&self, socket: WebSocket, handler: Arc<dyn WebSocketHandler>) {
         use futures_util::{SinkExt, StreamExt};
         let socket_id = Uuid::new_v4().to_string();
 
@@ -111,7 +107,7 @@ impl WebSocketManager {
             match msg {
                 Message::Text(text) => {
                     if let Some(response) = handler.on_message(&socket_id, text.to_string()).await {
-                        if sender.send(Message::Text(response.into())).await.is_err() {
+                        if sender.send(Message::Text(response)).await.is_err() {
                             break;
                         }
                     }

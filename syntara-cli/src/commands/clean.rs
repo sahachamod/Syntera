@@ -7,10 +7,7 @@ use super::ensure_syntara_project;
 pub async fn execute(all: bool) -> anyhow::Result<()> {
     ensure_syntara_project()?;
 
-    println!(
-        "\n  {} Cleaning project...\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Cleaning project...\n", style("*").cyan().bold());
 
     let mut cleaned = 0u64;
 
@@ -19,14 +16,22 @@ pub async fn execute(all: bool) -> anyhow::Result<()> {
             let size = dir_size("target");
             fs::remove_dir_all("target")?;
             cleaned += size;
-            println!("  {} Removed target/ ({:.1} MB)", style("✓").green().bold(), size as f64 / 1_048_576.0);
+            println!(
+                "  {} Removed target/ ({:.1} MB)",
+                style("✓").green().bold(),
+                size as f64 / 1_048_576.0
+            );
         } else {
             let debug_path = "target/debug";
             if fs::metadata(debug_path).is_ok() {
                 let size = dir_size(debug_path);
                 fs::remove_dir_all(debug_path)?;
                 cleaned += size;
-                println!("  {} Removed target/debug/ ({:.1} MB)", style("✓").green().bold(), size as f64 / 1_048_576.0);
+                println!(
+                    "  {} Removed target/debug/ ({:.1} MB)",
+                    style("✓").green().bold(),
+                    size as f64 / 1_048_576.0
+                );
             }
         }
     }
@@ -36,7 +41,12 @@ pub async fn execute(all: bool) -> anyhow::Result<()> {
             let size = dir_size(cache_dir);
             fs::remove_dir_all(cache_dir)?;
             cleaned += size;
-            println!("  {} Removed {}/ ({:.1} MB)", style("✓").green().bold(), cache_dir, size as f64 / 1_048_576.0);
+            println!(
+                "  {} Removed {}/ ({:.1} MB)",
+                style("✓").green().bold(),
+                cache_dir,
+                size as f64 / 1_048_576.0
+            );
         }
     }
 
@@ -75,8 +85,7 @@ fn glob_files(pattern: &str) -> anyhow::Result<Vec<String>> {
     if let Ok(entries) = fs::read_dir(".") {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if pattern.starts_with('*') {
-                let suffix = &pattern[1..];
+            if let Some(suffix) = pattern.strip_prefix('*') {
                 if name.ends_with(suffix) {
                     matches.push(name);
                 }

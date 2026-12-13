@@ -131,8 +131,7 @@ impl MailBuilder {
             .to_string();
         let data = std::fs::read(&path)
             .map_err(|e| SyntaraError::Internal(format!("Failed to read attachment: {e}")))?;
-        let content_type =
-            ContentType::parse("application/octet-stream").unwrap();
+        let content_type = ContentType::parse("application/octet-stream").unwrap();
         self.attachments.push((filename, data, content_type));
         Ok(self)
     }
@@ -160,9 +159,7 @@ impl MailBuilder {
             ));
         }
 
-        let mut builder = Message::builder()
-            .from(from)
-            .subject(self.subject);
+        let mut builder = Message::builder().from(from).subject(self.subject);
 
         for addr in self.to {
             builder = builder.to(addr);
@@ -195,12 +192,8 @@ impl MailBuilder {
                 (Some(text), Some(html)) => {
                     MultiPart::mixed().multipart(MultiPart::alternative_plain_html(text, html))
                 }
-                (Some(text), None) => {
-                    MultiPart::mixed().singlepart(SinglePart::plain(text))
-                }
-                (None, Some(html)) => {
-                    MultiPart::mixed().singlepart(SinglePart::html(html))
-                }
+                (Some(text), None) => MultiPart::mixed().singlepart(SinglePart::plain(text)),
+                (None, Some(html)) => MultiPart::mixed().singlepart(SinglePart::html(html)),
                 (None, None) => MultiPart::mixed().singlepart(SinglePart::plain(String::new())),
             };
 

@@ -7,10 +7,7 @@ use super::ensure_syntara_project;
 pub async fn execute(filter: Option<String>, coverage: bool, watch: bool) -> anyhow::Result<()> {
     ensure_syntara_project()?;
 
-    println!(
-        "\n  {} Running tests...\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Running tests...\n", style("*").cyan().bold());
 
     if watch {
         run_watch_mode(filter, coverage).await
@@ -35,18 +32,14 @@ fn run_tests(filter: Option<&str>, coverage: bool) -> anyhow::Result<()> {
         args.push(f);
     }
 
-    let tool = if coverage { "cargo" } else { "cargo" };
-    let status = Command::new(tool)
+    let status = Command::new("cargo")
         .args(&args)
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()?;
 
     if status.success() {
-        println!(
-            "\n  {} All tests passed.\n",
-            style("✓").green().bold()
-        );
+        println!("\n  {} All tests passed.\n", style("✓").green().bold());
         if coverage {
             println!(
                 "  {} Coverage report: tarpaulin-report.html\n",
@@ -54,10 +47,7 @@ fn run_tests(filter: Option<&str>, coverage: bool) -> anyhow::Result<()> {
             );
         }
     } else {
-        println!(
-            "\n  {} Some tests failed.\n",
-            style("✗").red().bold()
-        );
+        println!("\n  {} Some tests failed.\n", style("✗").red().bold());
     }
 
     Ok(())
@@ -69,7 +59,7 @@ async fn run_watch_mode(filter: Option<String>, coverage: bool) -> anyhow::Resul
         style("→").cyan()
     );
 
-    use notify::{Watcher, RecursiveMode, Config};
+    use notify::{Config, RecursiveMode, Watcher};
     let (tx, rx) = std::sync::mpsc::channel();
     let mut watcher = notify::RecommendedWatcher::new(tx, Config::default())?;
     watcher.watch(std::path::Path::new("src"), RecursiveMode::Recursive)?;
@@ -80,9 +70,10 @@ async fn run_watch_mode(filter: Option<String>, coverage: bool) -> anyhow::Resul
     loop {
         match rx.recv_timeout(std::time::Duration::from_millis(500)) {
             Ok(Ok(event)) => {
-                let has_rs = event.paths.iter().any(|p| {
-                    p.extension().map_or(false, |e| e == "rs")
-                });
+                let has_rs = event
+                    .paths
+                    .iter()
+                    .any(|p| p.extension().is_some_and(|e| e == "rs"));
                 if has_rs {
                     println!(
                         "\n  {} File changed, re-running tests...\n",

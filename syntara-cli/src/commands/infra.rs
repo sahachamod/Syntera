@@ -4,8 +4,8 @@ use std::process::Command;
 
 use console::style;
 
-use crate::InfraAction;
 use super::ensure_syntara_project;
+use crate::InfraAction;
 
 pub async fn execute(action: InfraAction) -> anyhow::Result<()> {
     ensure_syntara_project()?;
@@ -26,20 +26,45 @@ pub async fn execute(action: InfraAction) -> anyhow::Result<()> {
 }
 
 async fn status() -> anyhow::Result<()> {
-    println!(
-        "\n  {} Infrastructure Status\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Infrastructure Status\n", style("*").cyan().bold());
 
     let has_docker = Path::new("docker/Dockerfile").exists();
     let has_terraform = Path::new("infra/terraform/main.tf").exists();
     let has_ansible = Path::new("infra/ansible/playbook.yml").exists();
     let has_makefile = Path::new("Makefile").exists();
 
-    println!("  Docker:    {}", if has_docker { style("configured").green() } else { style("not configured").dim() });
-    println!("  Terraform: {}", if has_terraform { style("configured").green() } else { style("not configured").dim() });
-    println!("  Ansible:   {}", if has_ansible { style("configured").green() } else { style("not configured").dim() });
-    println!("  Makefile:  {}", if has_makefile { style("available").green() } else { style("not available").dim() });
+    println!(
+        "  Docker:    {}",
+        if has_docker {
+            style("configured").green()
+        } else {
+            style("not configured").dim()
+        }
+    );
+    println!(
+        "  Terraform: {}",
+        if has_terraform {
+            style("configured").green()
+        } else {
+            style("not configured").dim()
+        }
+    );
+    println!(
+        "  Ansible:   {}",
+        if has_ansible {
+            style("configured").green()
+        } else {
+            style("not configured").dim()
+        }
+    );
+    println!(
+        "  Makefile:  {}",
+        if has_makefile {
+            style("available").green()
+        } else {
+            style("not available").dim()
+        }
+    );
     println!();
 
     if has_docker {
@@ -65,9 +90,15 @@ async fn status() -> anyhow::Result<()> {
     if has_terraform {
         let tf_state = Path::new("infra/terraform/terraform.tfstate");
         if tf_state.exists() {
-            println!("  {} Terraform state exists (infrastructure deployed)", style("→").cyan());
+            println!(
+                "  {} Terraform state exists (infrastructure deployed)",
+                style("→").cyan()
+            );
         } else {
-            println!("  {} Terraform state not found (not yet deployed)", style("→").dim());
+            println!(
+                "  {} Terraform state not found (not yet deployed)",
+                style("→").dim()
+            );
         }
         println!();
     }
@@ -92,9 +123,7 @@ async fn docker_up(detach: bool) -> anyhow::Result<()> {
         args.push("-d");
     }
 
-    let status = Command::new("docker")
-        .args(&args)
-        .status()?;
+    let status = Command::new("docker").args(&args).status()?;
 
     if !status.success() {
         anyhow::bail!("Docker compose failed");
@@ -127,10 +156,7 @@ async fn docker_down() -> anyhow::Result<()> {
         .status()?;
 
     if status.success() {
-        println!(
-            "\n  {} Containers stopped.\n",
-            style("✓").green().bold()
-        );
+        println!("\n  {} Containers stopped.\n", style("✓").green().bold());
     }
 
     Ok(())
@@ -147,8 +173,10 @@ async fn docker_build() -> anyhow::Result<()> {
     let status = Command::new("docker")
         .args([
             "build",
-            "-t", &format!("{}:latest", project_name),
-            "-f", "docker/Dockerfile",
+            "-t",
+            &format!("{}:latest", project_name),
+            "-f",
+            "docker/Dockerfile",
             ".",
         ])
         .status()?;
@@ -178,9 +206,7 @@ async fn docker_logs(follow: bool) -> anyhow::Result<()> {
         args.push("-f");
     }
 
-    let _ = Command::new("docker")
-        .args(&args)
-        .status()?;
+    let _ = Command::new("docker").args(&args).status()?;
 
     Ok(())
 }
@@ -188,7 +214,9 @@ async fn docker_logs(follow: bool) -> anyhow::Result<()> {
 async fn tf_command(action: &str) -> anyhow::Result<()> {
     let tf_dir = Path::new("infra/terraform");
     if !tf_dir.exists() {
-        anyhow::bail!("Terraform directory not found. Run 'syntara new' with Full Stack infrastructure mode.");
+        anyhow::bail!(
+            "Terraform directory not found. Run 'syntara new' with Full Stack infrastructure mode."
+        );
     }
 
     println!(
@@ -212,7 +240,9 @@ async fn tf_command(action: &str) -> anyhow::Result<()> {
 async fn ansible_run(playbook: &str) -> anyhow::Result<()> {
     let ansible_dir = Path::new("infra/ansible");
     if !ansible_dir.exists() {
-        anyhow::bail!("Ansible directory not found. Run 'syntara new' with Full Stack infrastructure mode.");
+        anyhow::bail!(
+            "Ansible directory not found. Run 'syntara new' with Full Stack infrastructure mode."
+        );
     }
 
     println!(

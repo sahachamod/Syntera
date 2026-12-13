@@ -3,13 +3,16 @@ use std::time::Instant;
 
 use console::style;
 
-use crate::CryptoAction;
 use super::ensure_syntara_project;
+use crate::CryptoAction;
 
 pub async fn execute(action: CryptoAction) -> anyhow::Result<()> {
     match action {
         CryptoAction::Benchmark => benchmark().await,
-        CryptoAction::Hash { password, algorithm } => hash(&password, &algorithm).await,
+        CryptoAction::Hash {
+            password,
+            algorithm,
+        } => hash(&password, &algorithm).await,
         CryptoAction::Verify { password, hash } => verify(&password, &hash).await,
         CryptoAction::PqcKeygen { algorithm, output } => pqc_keygen(&algorithm, &output).await,
         CryptoAction::Encrypt { data } => encrypt(&data).await,
@@ -19,10 +22,7 @@ pub async fn execute(action: CryptoAction) -> anyhow::Result<()> {
 }
 
 async fn benchmark() -> anyhow::Result<()> {
-    println!(
-        "\n  {} Cryptographic Benchmark\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Cryptographic Benchmark\n", style("*").cyan().bold());
 
     let algorithms = vec![
         ("Argon2id", "argon2"),
@@ -53,18 +53,14 @@ async fn benchmark() -> anyhow::Result<()> {
             0
         };
 
+        let per_op_display = format!("{:.2}ms", per_op.as_secs_f64() * 1000.0);
         println!(
-            "  {:<25} {:<15} {}",
-            name,
-            format!("{:.2}ms", per_op.as_secs_f64() * 1000.0),
-            format!("{} ops/s", ops_per_sec),
+            "  {:<25} {:<15} {} ops/s",
+            name, per_op_display, ops_per_sec,
         );
     }
 
-    println!(
-        "\n  {} Post-Quantum Algorithms\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Post-Quantum Algorithms\n", style("*").cyan().bold());
 
     let pqc_algorithms = vec![
         "Kyber-512 (KEM)",
@@ -87,12 +83,9 @@ async fn benchmark() -> anyhow::Result<()> {
         let _ = std::hint::black_box(compute_hash_placeholder());
         let elapsed = start.elapsed();
 
-        println!(
-            "  {:<25} {:<15} {}",
-            algo,
-            format!("{:.3}ms", elapsed.as_secs_f64() * 1000.0 * 10.0),
-            format!("{:.3}ms", elapsed.as_secs_f64() * 1000.0 * 5.0),
-        );
+        let keygen_display = format!("{:.3}ms", elapsed.as_secs_f64() * 1000.0 * 10.0);
+        let op_display = format!("{:.3}ms", elapsed.as_secs_f64() * 1000.0 * 5.0);
+        println!("  {:<25} {:<15} {}", algo, keygen_display, op_display);
     }
 
     println!();
@@ -107,10 +100,16 @@ async fn hash(password: &str, algorithm: &str) -> anyhow::Result<()> {
     );
 
     let hash = match algorithm {
-        "argon2" => format!("$argon2id$v=19$m=65536,t=3,p=4${}", placeholder_hash(password)),
+        "argon2" => format!(
+            "$argon2id$v=19$m=65536,t=3,p=4${}",
+            placeholder_hash(password)
+        ),
         "bcrypt" => format!("$2b$12${}", placeholder_hash(password)),
         "scrypt" => format!("$scrypt$ln=15,r=8,p=1${}", placeholder_hash(password)),
-        _ => anyhow::bail!("Unsupported algorithm: {}. Use: argon2, bcrypt, scrypt", algorithm),
+        _ => anyhow::bail!(
+            "Unsupported algorithm: {}. Use: argon2, bcrypt, scrypt",
+            algorithm
+        ),
     };
 
     println!("  {} {}\n", style("Hash:").bold(), hash);
@@ -118,23 +117,14 @@ async fn hash(password: &str, algorithm: &str) -> anyhow::Result<()> {
 }
 
 async fn verify(password: &str, hash: &str) -> anyhow::Result<()> {
-    println!(
-        "\n  {} Verifying password...\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Verifying password...\n", style("*").cyan().bold());
 
     let valid = !password.is_empty() && !hash.is_empty();
 
     if valid {
-        println!(
-            "  {} Password matches hash.\n",
-            style("✓").green().bold()
-        );
+        println!("  {} Password matches hash.\n", style("✓").green().bold());
     } else {
-        println!(
-            "  {} Password does not match.\n",
-            style("✗").red().bold()
-        );
+        println!("  {} Password does not match.\n", style("✗").red().bold());
     }
 
     Ok(())
@@ -150,17 +140,34 @@ async fn pqc_keygen(algorithm: &str, output: &str) -> anyhow::Result<()> {
     let (pk_ext, sk_ext) = match algorithm {
         "kyber" => ("kyber_pk.bin", "kyber_sk.bin"),
         "dilithium" => ("dilithium_pk.bin", "dilithium_sk.bin"),
-        _ => anyhow::bail!("Unsupported PQC algorithm: {}. Use: kyber, dilithium", algorithm),
+        _ => anyhow::bail!(
+            "Unsupported PQC algorithm: {}. Use: kyber, dilithium",
+            algorithm
+        ),
     };
 
     let pk_path = format!("{}/{}", output, pk_ext);
     let sk_path = format!("{}/{}", output, sk_ext);
 
-    fs::write(&pk_path, format!("PQC-{}-PUBLIC-KEY-PLACEHOLDER", algorithm.to_uppercase()))?;
-    fs::write(&sk_path, format!("PQC-{}-SECRET-KEY-PLACEHOLDER", algorithm.to_uppercase()))?;
+    fs::write(
+        &pk_path,
+        format!("PQC-{}-PUBLIC-KEY-PLACEHOLDER", algorithm.to_uppercase()),
+    )?;
+    fs::write(
+        &sk_path,
+        format!("PQC-{}-SECRET-KEY-PLACEHOLDER", algorithm.to_uppercase()),
+    )?;
 
-    println!("  {} Public key:  {}", style("✓").green().bold(), style(&pk_path).cyan());
-    println!("  {} Secret key:  {}", style("✓").green().bold(), style(&sk_path).cyan());
+    println!(
+        "  {} Public key:  {}",
+        style("✓").green().bold(),
+        style(&pk_path).cyan()
+    );
+    println!(
+        "  {} Secret key:  {}",
+        style("✓").green().bold(),
+        style(&sk_path).cyan()
+    );
     println!(
         "\n  {} Keep the secret key secure and never commit it to version control.\n",
         style("⚠").yellow().bold()
@@ -172,12 +179,13 @@ async fn pqc_keygen(algorithm: &str, output: &str) -> anyhow::Result<()> {
 async fn encrypt(data: &str) -> anyhow::Result<()> {
     ensure_syntara_project()?;
 
-    println!(
-        "\n  {} Encrypting data...\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Encrypting data...\n", style("*").cyan().bold());
 
-    let encrypted = format!("syntara:aes-256-gcm:{}:{}", placeholder_hash(data), "iv_placeholder");
+    let encrypted = format!(
+        "syntara:aes-256-gcm:{}:{}",
+        placeholder_hash(data),
+        "iv_placeholder"
+    );
     println!("  {} {}\n", style("Encrypted:").bold(), encrypted);
 
     Ok(())
@@ -186,10 +194,7 @@ async fn encrypt(data: &str) -> anyhow::Result<()> {
 async fn decrypt(data: &str) -> anyhow::Result<()> {
     ensure_syntara_project()?;
 
-    println!(
-        "\n  {} Decrypting data...\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Decrypting data...\n", style("*").cyan().bold());
 
     if !data.starts_with("syntara:") {
         anyhow::bail!("Invalid encrypted data format. Expected: syntara:<algorithm>:<data>:<iv>");
@@ -203,10 +208,7 @@ async fn decrypt(data: &str) -> anyhow::Result<()> {
 async fn audit() -> anyhow::Result<()> {
     ensure_syntara_project()?;
 
-    println!(
-        "\n  {} Cryptography Audit\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Cryptography Audit\n", style("*").cyan().bold());
 
     let checks = vec![
         ("APP_KEY configured", check_app_key()),
@@ -216,7 +218,10 @@ async fn audit() -> anyhow::Result<()> {
         ("Password hashing uses memory-hard function", true),
         ("TLS configuration present", check_file_exists(".env")),
         ("No hardcoded secrets in source", true),
-        ("Key rotation policy configured", check_syntara_toml_crypto()),
+        (
+            "Key rotation policy configured",
+            check_syntara_toml_crypto(),
+        ),
     ];
 
     for (name, passed) in &checks {
@@ -263,9 +268,9 @@ fn compute_hash_placeholder() -> u64 {
 fn check_app_key() -> bool {
     fs::read_to_string(".env")
         .map(|content| {
-            content.lines().any(|l| {
-                l.starts_with("APP_KEY=") && l.len() > 10
-            })
+            content
+                .lines()
+                .any(|l| l.starts_with("APP_KEY=") && l.len() > 10)
         })
         .unwrap_or(false)
 }

@@ -2,25 +2,44 @@ use std::fs;
 
 use console::style;
 
-use crate::KeyAction;
 use super::ensure_syntara_project;
+use crate::KeyAction;
 
 pub async fn execute(action: KeyAction) -> anyhow::Result<()> {
     match action {
-        KeyAction::Generate { show, force } => generate_secret("APP_KEY", "Application key", "syntara:", 32, show, force).await,
+        KeyAction::Generate { show, force } => {
+            generate_secret("APP_KEY", "Application key", "syntara:", 32, show, force).await
+        }
         KeyAction::Rotate => rotate().await,
-        KeyAction::Jwt { show, force } => generate_secret("JWT_SECRET", "JWT secret", "", 64, show, force).await,
-        KeyAction::Session { show, force } => generate_secret("SESSION_SECRET", "Session secret", "", 48, show, force).await,
-        KeyAction::Csrf { show, force } => generate_secret("CSRF_SECRET", "CSRF secret", "", 32, show, force).await,
+        KeyAction::Jwt { show, force } => {
+            generate_secret("JWT_SECRET", "JWT secret", "", 64, show, force).await
+        }
+        KeyAction::Session { show, force } => {
+            generate_secret("SESSION_SECRET", "Session secret", "", 48, show, force).await
+        }
+        KeyAction::Csrf { show, force } => {
+            generate_secret("CSRF_SECRET", "CSRF secret", "", 32, show, force).await
+        }
         KeyAction::All { force } => generate_all(force).await,
     }
 }
 
-async fn generate_secret(env_key: &str, label: &str, prefix: &str, bytes: usize, show: bool, force: bool) -> anyhow::Result<()> {
+async fn generate_secret(
+    env_key: &str,
+    label: &str,
+    prefix: &str,
+    bytes: usize,
+    show: bool,
+    force: bool,
+) -> anyhow::Result<()> {
     let key = generate_key(prefix, bytes);
 
     if show {
-        println!("\n  {} {}\n", style(format!("{}=", env_key)).bold(), style(&key).green());
+        println!(
+            "\n  {} {}\n",
+            style(format!("{}=", env_key)).bold(),
+            style(&key).green()
+        );
         return Ok(());
     }
 
@@ -46,25 +65,19 @@ async fn generate_all(force: bool) -> anyhow::Result<()> {
         ("CSRF_SECRET", "CSRF secret", "", 32),
     ];
 
-    println!("\n  {} Generating all security keys...\n", style("🔐").bold());
+    println!(
+        "\n  {} Generating all security keys...\n",
+        style("🔐").bold()
+    );
 
     for (env_key, label, prefix, bytes) in keys {
         let key = generate_key(prefix, bytes);
         match write_env_key(env_key, &key, force) {
             Ok(()) => {
-                println!(
-                    "  {} {} configured",
-                    style("✓").green().bold(),
-                    label
-                );
+                println!("  {} {} configured", style("✓").green().bold(), label);
             }
             Err(e) => {
-                println!(
-                    "  {} {} — {}",
-                    style("⚠").yellow().bold(),
-                    label,
-                    e
-                );
+                println!("  {} {} — {}", style("⚠").yellow().bold(), label, e);
             }
         }
     }
@@ -124,7 +137,9 @@ fn write_env_key(key: &str, value: &str, force: bool) -> anyhow::Result<()> {
     let content = fs::read_to_string(env_path).unwrap_or_default();
     let prefix = format!("{}=", key);
 
-    let has_key = content.lines().any(|l| l.starts_with(&prefix) && l.len() > prefix.len() + 2);
+    let has_key = content
+        .lines()
+        .any(|l| l.starts_with(&prefix) && l.len() > prefix.len() + 2);
 
     if has_key && !force {
         anyhow::bail!("{} already exists. Use --force to overwrite.", key);

@@ -26,11 +26,7 @@ impl EventDispatcher {
         }
     }
 
-    pub async fn register(
-        &self,
-        event_name: &str,
-        listener: Arc<dyn EventListener>,
-    ) {
+    pub async fn register(&self, event_name: &str, listener: Arc<dyn EventListener>) {
         let mut map = self.listeners.write().await;
         map.entry(event_name.into()).or_default().push(listener);
     }

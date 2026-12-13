@@ -109,9 +109,7 @@ impl JobQueue {
                                         tokio::spawn(async move {
                                             tokio::time::sleep(delay).await;
                                             let mut qs = queues.lock().await;
-                                            qs.entry(queue_name)
-                                                .or_default()
-                                                .push_back(queued);
+                                            qs.entry(queue_name).or_default().push_back(queued);
                                         });
                                     } else {
                                         queued.job.failed(&e).await;

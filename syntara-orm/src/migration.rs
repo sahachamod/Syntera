@@ -8,6 +8,9 @@ use crate::{OrmError, OrmResult};
 
 const MIGRATIONS_TABLE: &str = "_syntara_migrations";
 
+/// A single reversible schema change, identified by a sortable `version` string
+/// (migrations run in ascending version order) and applied/reverted via
+/// [`MigrationRunner`].
 #[async_trait]
 pub trait Migration: Send + Sync {
     fn version(&self) -> &str;
@@ -25,6 +28,9 @@ pub struct MigrationStatus {
     pub pending: bool,
 }
 
+/// Tracks and runs a set of [`Migration`]s against a connection, recording which
+/// versions have run in a `_syntara_migrations` table. Supports Postgres, MySQL
+/// and SQLite.
 pub struct MigrationRunner {
     pool: ConnectionPool,
     migrations: Vec<Box<dyn Migration>>,
@@ -82,7 +88,10 @@ impl MigrationRunner {
                     .replace("SERIAL PRIMARY KEY", "INTEGER PRIMARY KEY AUTOINCREMENT")
                     .replace("VARCHAR(14)", "TEXT")
                     .replace("VARCHAR(255)", "TEXT")
-                    .replace("TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP", "TEXT DEFAULT (datetime('now'))");
+                    .replace(
+                        "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP",
+                        "TEXT DEFAULT (datetime('now'))",
+                    );
                 sqlx::query(&sqlite_sql)
                     .execute(pool)
                     .await
@@ -161,9 +170,8 @@ impl MigrationRunner {
     }
 
     async fn record_migration(&self, version: &str, name: &str, batch: i32) -> OrmResult<()> {
-        let sql = format!(
-            "INSERT INTO {MIGRATIONS_TABLE} (version, name, batch) VALUES ($1, $2, $3)"
-        );
+        let sql =
+            format!("INSERT INTO {MIGRATIONS_TABLE} (version, name, batch) VALUES ($1, $2, $3)");
 
         match &self.pool {
             ConnectionPool::Postgres(pool) => {
@@ -234,6 +242,9 @@ impl MigrationRunner {
         Ok(())
     }
 
+    /// Runs every migration that has not yet been recorded, in version order,
+    /// each as its own batch entry. Returns the `"version (name)"` labels of the
+    /// migrations that ran; an empty `Vec` means everything was already applied.
     pub async fn run_pending(&self) -> OrmResult<Vec<String>> {
         self.ensure_migrations_table().await?;
         let ran = self.get_ran_versions().await?;
@@ -243,14 +254,13 @@ impl MigrationRunner {
         for migration in &self.migrations {
             if !ran.contains(&migration.version().to_string()) {
                 let mut schema = Schema::new(self.pool.clone());
-                migration
-                    .up(&mut schema)
-                    .await
-                    .map_err(|e| OrmError::MigrationFailed(format!(
+                migration.up(&mut schema).await.map_err(|e| {
+                    OrmError::MigrationFailed(format!(
                         "Migration {} ({}) failed: {e}",
                         migration.version(),
                         migration.name()
-                    )))?;
+                    ))
+                })?;
 
                 schema.execute().await?;
                 self.record_migration(migration.version(), migration.name(), batch)
@@ -262,6 +272,8 @@ impl MigrationRunner {
         Ok(executed)
     }
 
+    /// Reverts up to `steps` of the most recently applied migrations, most
+    /// recent first, by running their `down` and removing their migration record.
     pub async fn rollback(&self, steps: u32) -> OrmResult<Vec<String>> {
         self.ensure_migrations_table().await?;
         let ran = self.get_ran_versions().await?;
@@ -297,6 +309,7 @@ impl MigrationRunner {
         Ok((rolled_back, migrated))
     }
 
+    /// Reports, for every registered migration, whether it has run and (if so) when.
     pub async fn status(&self) -> OrmResult<Vec<MigrationStatus>> {
         self.ensure_migrations_table().await?;
         let ran = self.get_ran_versions().await?;

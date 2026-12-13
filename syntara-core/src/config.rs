@@ -1,15 +1,23 @@
 use crate::error::SyntaraError;
+use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Arc;
-use parking_lot::RwLock;
 
+/// Layered application configuration, merged in order of increasing priority:
+/// `syntara.toml`, `config/default.*`, `config/{SYNTARA_ENV}.*`, then
+/// `SYNTARA__`-prefixed environment variables (double underscore as the nesting
+/// separator, e.g. `SYNTARA__DATABASE__PORT`). `.env` is loaded first so its
+/// values are visible to the environment layer.
 #[derive(Debug, Clone)]
 pub struct Config {
     inner: Arc<RwLock<config::Config>>,
 }
 
 impl Config {
+    /// Loads configuration rooted at `base_path` (where `.env` and
+    /// `syntara.toml` are looked for). All config files are optional; missing
+    /// ones are silently skipped.
     pub fn load(base_path: &Path) -> Result<Self, SyntaraError> {
         let _ = dotenvy::from_path(base_path.join(".env"));
 

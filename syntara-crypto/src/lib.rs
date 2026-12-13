@@ -1,3 +1,10 @@
+//! Cryptography primitives for Syntara: symmetric encryption ([`Encryptor`]),
+//! password hashing ([`PasswordHasher`]), key derivation/rotation
+//! ([`key_management`]), post-quantum KEM/signatures ([`pqc`]), and HMAC signing
+//! ([`signing`]).
+//!
+//! Every fallible operation returns [`Result<T>`] = `Result<T, CryptoError>`.
+
 pub mod encryption;
 pub mod hashing;
 pub mod key_management;
@@ -6,7 +13,9 @@ pub mod signing;
 
 pub use encryption::{EncryptionAlgorithm, Encryptor};
 pub use hashing::{HashAlgorithm, PasswordHasher};
-pub use key_management::{derive_key, generate_app_key, generate_random_bytes, KeyRotation, SecureString};
+pub use key_management::{
+    derive_key, generate_app_key, generate_random_bytes, KeyRotation, SecureString,
+};
 pub use pqc::{PqcKem, PqcSigner};
 pub use signing::{HmacSha256, Signer};
 

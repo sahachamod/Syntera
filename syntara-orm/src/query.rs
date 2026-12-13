@@ -62,7 +62,7 @@ impl std::fmt::Display for Operator {
 }
 
 impl Operator {
-    pub fn from_str(s: &str) -> OrmResult<Self> {
+    pub fn parse(s: &str) -> OrmResult<Self> {
         match s {
             "=" | "==" => Ok(Self::Eq),
             "!=" | "<>" => Ok(Self::Ne),
@@ -191,6 +191,13 @@ enum QueryKind {
     Raw(String),
 }
 
+/// A fluent, database-aware SQL query builder.
+///
+/// Build a query by chaining methods (`table`, `where_eq`, `join`, `limit`, ...),
+/// then call [`QueryBuilder::build_sql`] to get `(sql, bindings)` ready to pass to
+/// a driver. Call [`QueryBuilder::for_database`] first if targeting anything
+/// other than Postgres (the default), since placeholder syntax (`$1` vs `?`) and
+/// `RETURNING` support differ by backend.
 #[derive(Debug, Clone)]
 pub struct QueryBuilder {
     kind: QueryKind,
@@ -259,7 +266,7 @@ impl QueryBuilder {
     }
 
     pub fn where_clause(mut self, column: &str, op: &str, value: impl Into<Value>) -> Self {
-        let operator = Operator::from_str(op).unwrap_or(Operator::Eq);
+        let operator = Operator::parse(op).unwrap_or(Operator::Eq);
         self.wheres.push(WhereClause {
             column: column.to_string(),
             operator,
@@ -434,6 +441,8 @@ impl QueryBuilder {
         }
     }
 
+    /// Renders this query to `(sql, bindings)` for whichever operation was last
+    /// set (`select` by default, or `insert`/`update`/`delete`/`raw`).
     pub fn build_sql(&self) -> (String, Vec<Value>) {
         match &self.kind {
             QueryKind::Select => self.build_select(),
@@ -444,6 +453,9 @@ impl QueryBuilder {
         }
     }
 
+    /// Renders a `SELECT COUNT(*)` for this query's table, joins and `WHERE`
+    /// clauses, ignoring columns, ordering, grouping and limit/offset — useful
+    /// for computing pagination totals alongside a paginated `SELECT`.
     pub fn build_count_sql(&self) -> (String, Vec<Value>) {
         let mut params = Vec::new();
         let mut sql = format!("SELECT COUNT(*) as count FROM {}", self.table_name);
@@ -634,5 +646,320 @@ impl QueryBuilder {
 impl Default for QueryBuilder {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn operator_parse_recognizes_all_symbols_and_words() {
+        assert_eq!(Operator::parse("=").unwrap(), Operator::Eq);
+        assert_eq!(Operator::parse("==").unwrap(), Operator::Eq);
+        assert_eq!(Operator::parse("!=").unwrap(), Operator::Ne);
+        assert_eq!(Operator::parse("<>").unwrap(), Operator::Ne);
+        assert_eq!(Operator::parse("<").unwrap(), Operator::Lt);
+        assert_eq!(Operator::parse(">").unwrap(), Operator::Gt);
+        assert_eq!(Operator::parse("<=").unwrap(), Operator::Le);
+        assert_eq!(Operator::parse(">=").unwrap(), Operator::Ge);
+        assert_eq!(Operator::parse("like").unwrap(), Operator::Like);
+        assert_eq!(Operator::parse("not like").unwrap(), Operator::NotLike);
+        assert_eq!(Operator::parse("ilike").unwrap(), Operator::ILike);
+        assert_eq!(Operator::parse("is null").unwrap(), Operator::IsNull);
+        assert_eq!(Operator::parse("is not null").unwrap(), Operator::IsNotNull);
+    }
+
+    #[test]
+    fn operator_parse_rejects_unknown_symbol() {
+        assert!(Operator::parse("~=").is_err());
+    }
+
+    #[test]
+    fn operator_display_matches_sql_syntax() {
+        assert_eq!(Operator::Eq.to_string(), "=");
+        assert_eq!(Operator::Like.to_string(), "LIKE");
+        assert_eq!(Operator::IsNotNull.to_string(), "IS NOT NULL");
+    }
+
+    #[test]
+    fn value_from_conversions() {
+        assert!(matches!(Value::from("s"), Value::String(s) if s == "s"));
+        assert!(matches!(Value::from(String::from("s")), Value::String(s) if s == "s"));
+        assert!(matches!(Value::from(1i64), Value::Int(1)));
+        assert!(matches!(Value::from(1i32), Value::Int(1)));
+        assert!(matches!(Value::from(1.5f64), Value::Float(f) if f == 1.5));
+        assert!(matches!(Value::from(true), Value::Bool(true)));
+    }
+
+    #[test]
+    fn select_basic_defaults_to_star() {
+        let (sql, params) = QueryBuilder::new().table("users").build_sql();
+        assert_eq!(sql, "SELECT * FROM users");
+        assert!(params.is_empty());
+    }
+
+    #[test]
+    fn select_specific_columns_and_distinct() {
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .select(&["id", "name"])
+            .distinct()
+            .build_sql();
+        assert_eq!(sql, "SELECT DISTINCT id, name FROM users");
+    }
+
+    #[test]
+    fn where_eq_uses_postgres_placeholders_by_default() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_eq("id", 1i64)
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE id = $1");
+        assert_eq!(params.len(), 1);
+    }
+
+    #[test]
+    fn where_eq_uses_question_mark_for_mysql_and_sqlite() {
+        for db in [DatabaseType::MySQL, DatabaseType::SQLite] {
+            let (sql, _) = QueryBuilder::new()
+                .for_database(db)
+                .table("users")
+                .where_eq("id", 1i64)
+                .build_sql();
+            assert_eq!(sql, "SELECT * FROM users WHERE id = ?");
+        }
+    }
+
+    #[test]
+    fn multiple_wheres_combine_with_and_and_increment_placeholders() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_eq("active", true)
+            .where_not("role", "banned")
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE active = $1 AND role != $2");
+        assert_eq!(params.len(), 2);
+    }
+
+    #[test]
+    fn where_null_and_where_not_null_take_no_placeholder() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_null("deleted_at")
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE deleted_at IS NULL");
+        assert!(params.is_empty());
+
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .where_not_null("deleted_at")
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE deleted_at IS NOT NULL");
+    }
+
+    #[test]
+    fn where_in_expands_placeholders_for_each_value() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_in("id", vec![Value::Int(1), Value::Int(2), Value::Int(3)])
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE id IN ($1, $2, $3)");
+        assert_eq!(params.len(), 3);
+    }
+
+    #[test]
+    fn where_not_in_negates() {
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .where_not_in("id", vec![Value::Int(1)])
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE id NOT IN ($1)");
+    }
+
+    #[test]
+    fn where_in_with_empty_values_short_circuits_without_matching_or_excluding_rows() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_in("id", vec![])
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE 1=0");
+        assert!(params.is_empty());
+
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .where_not_in("id", vec![])
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE 1=1");
+    }
+
+    #[test]
+    fn where_in_placeholder_index_continues_after_prior_wheres() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_eq("active", true)
+            .where_in("id", vec![Value::Int(1), Value::Int(2)])
+            .build_sql();
+        assert_eq!(
+            sql,
+            "SELECT * FROM users WHERE active = $1 AND id IN ($2, $3)"
+        );
+        assert_eq!(params.len(), 3);
+    }
+
+    #[test]
+    fn joins_render_in_order_with_correct_keywords() {
+        let (sql, _) = QueryBuilder::new()
+            .table("posts")
+            .join("users", "posts.user_id", "users.id")
+            .left_join("comments", "comments.post_id", "posts.id")
+            .right_join("tags", "tags.post_id", "posts.id")
+            .build_sql();
+        assert_eq!(
+            sql,
+            "SELECT * FROM posts JOIN users ON posts.user_id = users.id \
+             LEFT JOIN comments ON comments.post_id = posts.id \
+             RIGHT JOIN tags ON tags.post_id = posts.id"
+        );
+    }
+
+    #[test]
+    fn group_by_having_and_order_by_render_in_clause_order() {
+        let (sql, _) = QueryBuilder::new()
+            .table("orders")
+            .select(&["customer_id"])
+            .group_by("customer_id")
+            .having("COUNT(*) > 1")
+            .order_desc("customer_id")
+            .build_sql();
+        assert_eq!(
+            sql,
+            "SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) > 1 ORDER BY customer_id DESC"
+        );
+    }
+
+    #[test]
+    fn order_by_multiple_columns() {
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .order_asc("last_name")
+            .order_by("first_name", OrderDirection::Asc)
+            .build_sql();
+        assert_eq!(
+            sql,
+            "SELECT * FROM users ORDER BY last_name ASC, first_name ASC"
+        );
+    }
+
+    #[test]
+    fn limit_and_offset_render_in_order() {
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .limit(10)
+            .offset(20)
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users LIMIT 10 OFFSET 20");
+    }
+
+    #[test]
+    fn paginate_computes_offset_from_page_and_clamps_page_zero_to_one() {
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .paginate(3, 10)
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users LIMIT 10 OFFSET 20");
+
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .paginate(0, 10)
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users LIMIT 10 OFFSET 0");
+    }
+
+    #[test]
+    fn insert_postgres_adds_returning_star() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .insert_map(vec![("name", "Ada"), ("email", "ada@x.com")])
+            .build_sql();
+        assert_eq!(
+            sql,
+            "INSERT INTO users (name, email) VALUES ($1, $2) RETURNING *"
+        );
+        assert_eq!(params.len(), 2);
+    }
+
+    #[test]
+    fn insert_mysql_and_sqlite_have_no_returning_clause() {
+        for db in [DatabaseType::MySQL, DatabaseType::SQLite] {
+            let (sql, _) = QueryBuilder::new()
+                .for_database(db)
+                .table("users")
+                .insert_map(vec![("name", "Ada")])
+                .build_sql();
+            assert_eq!(sql, "INSERT INTO users (name) VALUES (?)");
+        }
+    }
+
+    #[test]
+    fn update_sets_columns_and_keeps_where_clause() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_eq("id", 1i64)
+            .update_map(vec![("name", "Bob")])
+            .build_sql();
+        assert_eq!(sql, "UPDATE users SET name = $1 WHERE id = $2 RETURNING *");
+        assert_eq!(params.len(), 2);
+    }
+
+    #[test]
+    fn update_placeholder_indices_do_not_collide_with_where_clause() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_eq("id", 1i64)
+            .update_map(vec![("name", "Bob"), ("email", "b@x.com")])
+            .build_sql();
+        // SET placeholders are numbered first, WHERE placeholders continue from there.
+        assert_eq!(
+            sql,
+            "UPDATE users SET name = $1, email = $2 WHERE id = $3 RETURNING *"
+        );
+        assert_eq!(params.len(), 3);
+    }
+
+    #[test]
+    fn delete_keeps_where_clause() {
+        let (sql, params) = QueryBuilder::new()
+            .table("users")
+            .where_eq("id", 1i64)
+            .delete()
+            .build_sql();
+        assert_eq!(sql, "DELETE FROM users WHERE id = $1");
+        assert_eq!(params.len(), 1);
+    }
+
+    #[test]
+    fn raw_query_passes_sql_and_bindings_through_untouched() {
+        let (sql, params) = QueryBuilder::new()
+            .raw("SELECT * FROM users WHERE id = $1", vec![Value::Int(1)])
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM users WHERE id = $1");
+        assert_eq!(params.len(), 1);
+    }
+
+    #[test]
+    fn count_sql_includes_joins_and_wheres_but_not_order_or_limit() {
+        let (sql, params) = QueryBuilder::new()
+            .table("posts")
+            .join("users", "posts.user_id", "users.id")
+            .where_eq("posts.published", true)
+            .order_desc("posts.id")
+            .limit(10)
+            .build_count_sql();
+        assert_eq!(
+            sql,
+            "SELECT COUNT(*) as count FROM posts JOIN users ON posts.user_id = users.id WHERE posts.published = $1"
+        );
+        assert_eq!(params.len(), 1);
     }
 }

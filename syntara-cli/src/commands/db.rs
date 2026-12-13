@@ -3,8 +3,8 @@ use std::path::Path;
 
 use console::style;
 
-use crate::DbAction;
 use super::ensure_syntara_project;
+use crate::DbAction;
 
 pub async fn execute(action: DbAction) -> anyhow::Result<()> {
     ensure_syntara_project()?;
@@ -22,10 +22,7 @@ pub async fn execute(action: DbAction) -> anyhow::Result<()> {
 }
 
 async fn migrate(step: Option<u32>) -> anyhow::Result<()> {
-    println!(
-        "\n  {} Running migrations...\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Running migrations...\n", style("*").cyan().bold());
 
     let migrations = collect_migrations()?;
     if migrations.is_empty() {
@@ -78,17 +75,18 @@ async fn rollback(steps: u32) -> anyhow::Result<()> {
 }
 
 async fn reset() -> anyhow::Result<()> {
-    println!(
-        "\n  {} Resetting database...\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Resetting database...\n", style("*").cyan().bold());
 
     println!("  {} Dropping all tables...", style("→").yellow());
     println!("  {} Re-running all migrations...", style("→").cyan());
 
     let migrations = collect_migrations()?;
     for migration in &migrations {
-        println!("  {} Migrating: {}", style("→").dim(), style(migration).cyan());
+        println!(
+            "  {} Migrating: {}",
+            style("→").dim(),
+            style(migration).cyan()
+        );
     }
 
     println!(
@@ -107,10 +105,7 @@ async fn refresh() -> anyhow::Result<()> {
 }
 
 async fn seed(class: Option<String>) -> anyhow::Result<()> {
-    println!(
-        "\n  {} Running seeders...\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Running seeders...\n", style("*").cyan().bold());
 
     let seeds_dir = Path::new("seeds");
     if !seeds_dir.exists() {
@@ -149,10 +144,7 @@ async fn seed(class: Option<String>) -> anyhow::Result<()> {
 }
 
 async fn status() -> anyhow::Result<()> {
-    println!(
-        "\n  {} Migration Status\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Migration Status\n", style("*").cyan().bold());
 
     let migrations = collect_migrations()?;
     if migrations.is_empty() {
@@ -236,12 +228,13 @@ fn collect_migrations() -> anyhow::Result<Vec<String>> {
 
     let mut migrations: Vec<String> = fs::read_dir(dir)?
         .flatten()
-        .filter(|e| {
-            e.path()
-                .extension()
-                .map_or(false, |ext| ext == "rs")
+        .filter(|e| e.path().extension().is_some_and(|ext| ext == "rs"))
+        .map(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .trim_end_matches(".rs")
+                .to_string()
         })
-        .map(|e| e.file_name().to_string_lossy().trim_end_matches(".rs").to_string())
         .collect();
 
     migrations.sort();

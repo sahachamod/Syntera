@@ -11,10 +11,7 @@ pub async fn security_headers(request: Request<Body>, next: Next) -> Response<Bo
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    headers.insert(
-        header::X_FRAME_OPTIONS,
-        HeaderValue::from_static("DENY"),
-    );
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
     headers.insert(
         "X-XSS-Protection",
         HeaderValue::from_static("1; mode=block"),
@@ -106,8 +103,8 @@ impl Default for RateLimitConfig {
     }
 }
 
-use std::sync::Arc;
 use dashmap::DashMap;
+use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct RateLimiter {
@@ -194,4 +191,48 @@ pub async fn method_not_allowed() -> (StatusCode, axum::Json<serde_json::Value>)
             }
         })),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn limiter(requests_per_window: u32) -> RateLimiter {
+        RateLimiter::new(RateLimitConfig {
+            requests_per_window,
+            window: Duration::from_secs(60),
+        })
+    }
+
+    #[test]
+    fn allows_requests_up_to_the_limit() {
+        let limiter = limiter(3);
+        assert!(limiter.check("1.1.1.1"));
+        assert!(limiter.check("1.1.1.1"));
+        assert!(limiter.check("1.1.1.1"));
+    }
+
+    #[test]
+    fn blocks_requests_beyond_the_limit() {
+        let limiter = limiter(2);
+        assert!(limiter.check("1.1.1.1"));
+        assert!(limiter.check("1.1.1.1"));
+        assert!(!limiter.check("1.1.1.1"));
+    }
+
+    #[test]
+    fn tracks_each_key_independently() {
+        let limiter = limiter(1);
+        assert!(limiter.check("1.1.1.1"));
+        assert!(!limiter.check("1.1.1.1"));
+        // A different key has its own, unused budget.
+        assert!(limiter.check("2.2.2.2"));
+    }
+
+    #[test]
+    fn default_config_allows_one_hundred_per_minute() {
+        let config = RateLimitConfig::default();
+        assert_eq!(config.requests_per_window, 100);
+        assert_eq!(config.window, Duration::from_secs(60));
+    }
 }

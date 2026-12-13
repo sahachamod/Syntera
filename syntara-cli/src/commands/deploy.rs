@@ -2,8 +2,8 @@ use std::fs;
 
 use console::style;
 
-use crate::DeployAction;
 use super::ensure_syntara_project;
+use crate::DeployAction;
 
 pub async fn execute(action: DeployAction) -> anyhow::Result<()> {
     ensure_syntara_project()?;
@@ -76,7 +76,11 @@ networks:
 volumes:
   db-data:
 "#,
-        db_depends = if db_service.is_empty() { "      []".to_string() } else { "      db:\n        condition: service_healthy".to_string() },
+        db_depends = if db_service.is_empty() {
+            "      []".to_string()
+        } else {
+            "      db:\n        condition: service_healthy".to_string()
+        },
         db_service = db_service,
     );
 
@@ -98,7 +102,8 @@ volumes:
 }
 
 async fn systemd(name: Option<String>) -> anyhow::Result<()> {
-    let service_name = name.unwrap_or_else(|| get_project_name().unwrap_or_else(|_| "syntara-app".into()));
+    let service_name =
+        name.unwrap_or_else(|| get_project_name().unwrap_or_else(|_| "syntara-app".into()));
 
     println!(
         "\n  {} Generating systemd service file...\n",
@@ -141,7 +146,11 @@ WantedBy=multi-user.target
     let filename = format!("{}.service", service_name);
     fs::write(&filename, unit)?;
 
-    println!("  {} Created {}", style("✓").green().bold(), style(&filename).cyan());
+    println!(
+        "  {} Created {}",
+        style("✓").green().bold(),
+        style(&filename).cyan()
+    );
     println!();
     println!("  {} Install with:", style("→").cyan());
     println!("    sudo cp {} /etc/systemd/system/", filename);
@@ -233,11 +242,21 @@ server {{
     let filename = format!("nginx-{}.conf", domain);
     fs::write(&filename, config)?;
 
-    println!("  {} Created {}", style("✓").green().bold(), style(&filename).cyan());
+    println!(
+        "  {} Created {}",
+        style("✓").green().bold(),
+        style(&filename).cyan()
+    );
     println!();
     println!("  {} Install with:", style("→").cyan());
-    println!("    sudo cp {} /etc/nginx/sites-available/{}", filename, domain);
-    println!("    sudo ln -s /etc/nginx/sites-available/{d} /etc/nginx/sites-enabled/{d}", d = domain);
+    println!(
+        "    sudo cp {} /etc/nginx/sites-available/{}",
+        filename, domain
+    );
+    println!(
+        "    sudo ln -s /etc/nginx/sites-available/{d} /etc/nginx/sites-enabled/{d}",
+        d = domain
+    );
     if ssl {
         println!("    sudo certbot --nginx -d {}", domain);
     }
@@ -250,7 +269,9 @@ server {{
 async fn terraform(environment: &str) -> anyhow::Result<()> {
     let tf_dir = std::path::Path::new("infra/terraform");
     if !tf_dir.exists() {
-        anyhow::bail!("Terraform directory not found. Create project with Full Stack infrastructure mode.");
+        anyhow::bail!(
+            "Terraform directory not found. Create project with Full Stack infrastructure mode."
+        );
     }
 
     println!(
@@ -268,7 +289,12 @@ async fn terraform(environment: &str) -> anyhow::Result<()> {
     }
 
     let status = std::process::Command::new("terraform")
-        .args(["apply", "-var", &format!("environment={}", environment), "-auto-approve"])
+        .args([
+            "apply",
+            "-var",
+            &format!("environment={}", environment),
+            "-auto-approve",
+        ])
         .current_dir(tf_dir)
         .status()?;
 
@@ -287,7 +313,9 @@ async fn terraform(environment: &str) -> anyhow::Result<()> {
 async fn ansible(environment: &str) -> anyhow::Result<()> {
     let ansible_dir = std::path::Path::new("infra/ansible");
     if !ansible_dir.exists() {
-        anyhow::bail!("Ansible directory not found. Create project with Full Stack infrastructure mode.");
+        anyhow::bail!(
+            "Ansible directory not found. Create project with Full Stack infrastructure mode."
+        );
     }
 
     println!(
@@ -298,9 +326,11 @@ async fn ansible(environment: &str) -> anyhow::Result<()> {
 
     let status = std::process::Command::new("ansible-playbook")
         .args([
-            "-i", "inventory/hosts.yml",
+            "-i",
+            "inventory/hosts.yml",
             "deploy.yml",
-            "-e", &format!("app_env={}", environment),
+            "-e",
+            &format!("app_env={}", environment),
         ])
         .current_dir(ansible_dir)
         .status()?;
@@ -338,7 +368,8 @@ fn get_db_service() -> anyhow::Result<String> {
         .unwrap_or_default();
 
     let service = match driver.as_str() {
-        "postgres" => r#"  db:
+        "postgres" => {
+            r#"  db:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${DB_DATABASE:-syntara}
@@ -355,8 +386,10 @@ fn get_db_service() -> anyhow::Result<String> {
       retries: 5
     networks:
       - syntara-network
-"#,
-        "mysql" => r#"  db:
+"#
+        }
+        "mysql" => {
+            r#"  db:
     image: mysql:8
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-syntara}
@@ -374,8 +407,10 @@ fn get_db_service() -> anyhow::Result<String> {
       retries: 5
     networks:
       - syntara-network
-"#,
-        "mongodb" => r#"  db:
+"#
+        }
+        "mongodb" => {
+            r#"  db:
     image: mongo:7
     environment:
       MONGO_INITDB_DATABASE: ${DB_DATABASE:-syntara}
@@ -390,7 +425,8 @@ fn get_db_service() -> anyhow::Result<String> {
       retries: 5
     networks:
       - syntara-network
-"#,
+"#
+        }
         _ => "",
     };
 

@@ -2,8 +2,8 @@ use std::fs;
 
 use console::style;
 
-use crate::EnvAction;
 use super::ensure_syntara_project;
+use crate::EnvAction;
 
 pub async fn execute(action: EnvAction) -> anyhow::Result<()> {
     match action {
@@ -18,10 +18,7 @@ pub async fn execute(action: EnvAction) -> anyhow::Result<()> {
 async fn show() -> anyhow::Result<()> {
     ensure_syntara_project()?;
 
-    println!(
-        "\n  {} Environment Variables\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Environment Variables\n", style("*").cyan().bold());
 
     let content = fs::read_to_string(".env")?;
     for line in content.lines() {
@@ -109,10 +106,7 @@ async fn unset(key: &str) -> anyhow::Result<()> {
 async fn validate() -> anyhow::Result<()> {
     ensure_syntara_project()?;
 
-    println!(
-        "\n  {} Validating .env file\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Validating .env file\n", style("*").cyan().bold());
 
     let required_keys = vec![
         "APP_NAME",
@@ -130,7 +124,9 @@ async fn validate() -> anyhow::Result<()> {
     let mut empty = Vec::new();
 
     for key in &required_keys {
-        let found = content.lines().find(|l| l.starts_with(&format!("{}=", key)));
+        let found = content
+            .lines()
+            .find(|l| l.starts_with(&format!("{}=", key)));
         match found {
             Some(line) => {
                 let value = line.split_once('=').map(|(_, v)| v.trim()).unwrap_or("");

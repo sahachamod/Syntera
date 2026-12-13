@@ -103,6 +103,11 @@ impl<'a> ColumnBuilder<'a> {
     }
 }
 
+/// Builds a table definition (column by column) and renders it to `CREATE TABLE`
+/// (plus any `CREATE INDEX`) SQL appropriate for its target [`DatabaseType`].
+///
+/// Used via [`Schema::create_table`]/[`Schema::alter_table`], which pass a
+/// `TableBuilder` into a closure for the caller to populate.
 pub struct TableBuilder {
     pub name: String,
     pub columns: Vec<ColumnDef>,
@@ -121,10 +126,7 @@ impl TableBuilder {
     fn add_column(&mut self, name: &str, col_type: &str) -> ColumnBuilder<'_> {
         self.columns.push(ColumnDef::new(name, col_type));
         let index = self.columns.len() - 1;
-        ColumnBuilder {
-            table: self,
-            index,
-        }
+        ColumnBuilder { table: self, index }
     }
 
     pub fn id(&mut self) -> ColumnBuilder<'_> {
@@ -267,10 +269,8 @@ impl TableBuilder {
             DatabaseType::SQLite => "TEXT DEFAULT (datetime('now'))",
             _ => "TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
         };
-        self.columns
-            .push(ColumnDef::new("created_at", col_type));
-        self.columns
-            .push(ColumnDef::new("updated_at", col_type));
+        self.columns.push(ColumnDef::new("created_at", col_type));
+        self.columns.push(ColumnDef::new("updated_at", col_type));
     }
 
     pub fn soft_deletes(&mut self) {
@@ -291,10 +291,7 @@ impl TableBuilder {
         for col in &self.columns {
             let mut def = format!("{} {}", col.name, col.col_type);
 
-            if !col.nullable
-                && !col.col_type.contains("PRIMARY KEY")
-                && !col.is_primary
-            {
+            if !col.nullable && !col.col_type.contains("PRIMARY KEY") && !col.is_primary {
                 def.push_str(" NOT NULL");
             }
 
@@ -360,12 +357,19 @@ enum SchemaOp {
     RawSql(String),
 }
 
+/// Accumulates schema changes (create/drop/rename/alter table, raw SQL) and
+/// applies them to a real connection via [`Schema::execute`].
+///
+/// Supports Postgres, MySQL and SQLite; other [`ConnectionPool`] variants make
+/// [`Schema::execute`] return [`OrmError::SchemaError`].
 pub struct Schema {
     pool: ConnectionPool,
     operations: Vec<SchemaOp>,
 }
 
 impl Schema {
+    /// Creates an empty schema builder bound to `pool`. Call `create_table`,
+    /// `alter_table`, etc. to queue changes, then [`Schema::execute`] to apply them.
     pub fn new(pool: ConnectionPool) -> Self {
         Self {
             pool,
@@ -380,8 +384,7 @@ impl Schema {
     }
 
     pub fn drop_table(&mut self, name: &str) {
-        self.operations
-            .push(SchemaOp::DropTable(name.to_string()));
+        self.operations.push(SchemaOp::DropTable(name.to_string()));
     }
 
     pub fn drop_table_if_exists(&mut self, name: &str) {
@@ -397,7 +400,8 @@ impl Schema {
     pub fn alter_table(&mut self, name: &str, builder_fn: impl FnOnce(&mut TableBuilder)) {
         let mut builder = TableBuilder::new(name, self.pool.db_type());
         builder_fn(&mut builder);
-        self.operations.push(SchemaOp::AlterTable(name.to_string(), builder));
+        self.operations
+            .push(SchemaOp::AlterTable(name.to_string(), builder));
     }
 
     pub fn raw(&mut self, sql: &str) {
@@ -424,7 +428,10 @@ impl Schema {
                 }
                 SchemaOp::AlterTable(name, builder) => {
                     for col in &builder.columns {
-                        let mut def = format!("ALTER TABLE {name} ADD COLUMN {} {}", col.name, col.col_type);
+                        let mut def = format!(
+                            "ALTER TABLE {name} ADD COLUMN {} {}",
+                            col.name, col.col_type
+                        );
                         if !col.nullable {
                             def.push_str(" NOT NULL");
                         }
@@ -454,22 +461,19 @@ impl Schema {
             for single_sql in sql.split(';').map(|s| s.trim()).filter(|s| !s.is_empty()) {
                 match &self.pool {
                     ConnectionPool::Postgres(pool) => {
-                        sqlx::query(single_sql)
-                            .execute(pool)
-                            .await
-                            .map_err(|e| OrmError::SchemaError(format!("{e}\nSQL: {single_sql}")))?;
+                        sqlx::query(single_sql).execute(pool).await.map_err(|e| {
+                            OrmError::SchemaError(format!("{e}\nSQL: {single_sql}"))
+                        })?;
                     }
                     ConnectionPool::MySQL(pool) => {
-                        sqlx::query(single_sql)
-                            .execute(pool)
-                            .await
-                            .map_err(|e| OrmError::SchemaError(format!("{e}\nSQL: {single_sql}")))?;
+                        sqlx::query(single_sql).execute(pool).await.map_err(|e| {
+                            OrmError::SchemaError(format!("{e}\nSQL: {single_sql}"))
+                        })?;
                     }
                     ConnectionPool::SQLite(pool) => {
-                        sqlx::query(single_sql)
-                            .execute(pool)
-                            .await
-                            .map_err(|e| OrmError::SchemaError(format!("{e}\nSQL: {single_sql}")))?;
+                        sqlx::query(single_sql).execute(pool).await.map_err(|e| {
+                            OrmError::SchemaError(format!("{e}\nSQL: {single_sql}"))
+                        })?;
                     }
                     _ => {
                         return Err(OrmError::SchemaError(
@@ -481,5 +485,129 @@ impl Schema {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn id_column_type_depends_on_database() {
+        let mut pg = TableBuilder::new("users", DatabaseType::Postgres);
+        pg.id();
+        assert_eq!(pg.columns[0].col_type, "BIGSERIAL PRIMARY KEY");
+
+        let mut mysql = TableBuilder::new("users", DatabaseType::MySQL);
+        mysql.id();
+        assert_eq!(
+            mysql.columns[0].col_type,
+            "BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY"
+        );
+
+        let mut sqlite = TableBuilder::new("users", DatabaseType::SQLite);
+        sqlite.id();
+        assert_eq!(
+            sqlite.columns[0].col_type,
+            "INTEGER PRIMARY KEY AUTOINCREMENT"
+        );
+    }
+
+    #[test]
+    fn basic_create_table_sql_has_not_null_by_default() {
+        let mut table = TableBuilder::new("users", DatabaseType::Postgres);
+        table.id();
+        table.string("name", 255);
+        let sql = table.to_sql();
+        assert!(sql.contains("CREATE TABLE IF NOT EXISTS users"));
+        assert!(sql.contains("id BIGSERIAL PRIMARY KEY"));
+        assert!(sql.contains("name VARCHAR(255) NOT NULL"));
+    }
+
+    #[test]
+    fn nullable_column_has_no_not_null_clause() {
+        let mut table = TableBuilder::new("users", DatabaseType::Postgres);
+        table.string("bio", 500).nullable();
+        let sql = table.to_sql();
+        assert!(sql.contains("bio VARCHAR(500)"));
+        assert!(!sql.contains("bio VARCHAR(500) NOT NULL"));
+    }
+
+    #[test]
+    fn default_unique_and_primary_modifiers_render() {
+        let mut table = TableBuilder::new("users", DatabaseType::Postgres);
+        table.string("status", 20).default("'active'");
+        table.string("email", 255).unique();
+        table.integer("legacy_id").primary();
+        let sql = table.to_sql();
+        assert!(sql.contains("status VARCHAR(20) NOT NULL DEFAULT 'active'"));
+        assert!(sql.contains("email VARCHAR(255) NOT NULL UNIQUE"));
+        assert!(sql.contains("legacy_id INTEGER PRIMARY KEY"));
+    }
+
+    #[test]
+    fn foreign_key_renders_with_on_delete_and_on_update() {
+        let mut table = TableBuilder::new("posts", DatabaseType::Postgres);
+        table
+            .integer("user_id")
+            .references("users", "id")
+            .on_delete(ForeignKeyAction::Cascade)
+            .on_update(ForeignKeyAction::SetNull);
+        let sql = table.to_sql();
+        assert!(sql.contains(
+            "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE SET NULL"
+        ));
+    }
+
+    #[test]
+    fn index_modifier_adds_a_create_index_statement() {
+        let mut table = TableBuilder::new("posts", DatabaseType::Postgres);
+        table.string("slug", 255).index();
+        let sql = table.to_sql();
+        assert!(sql.contains("CREATE INDEX idx_posts_slug ON posts (slug)"));
+    }
+
+    #[test]
+    fn timestamps_adds_created_and_updated_at_columns() {
+        let mut table = TableBuilder::new("posts", DatabaseType::SQLite);
+        table.timestamps();
+        assert_eq!(table.columns.len(), 2);
+        assert_eq!(table.columns[0].name, "created_at");
+        assert_eq!(table.columns[1].name, "updated_at");
+        assert_eq!(table.columns[0].col_type, "TEXT DEFAULT (datetime('now'))");
+    }
+
+    #[test]
+    fn soft_deletes_adds_nullable_deleted_at_column() {
+        let mut table = TableBuilder::new("posts", DatabaseType::Postgres);
+        table.soft_deletes();
+        assert_eq!(table.columns[0].name, "deleted_at");
+        assert!(table.columns[0].nullable);
+    }
+
+    #[test]
+    fn enum_col_renders_native_enum_for_mysql_and_check_constraint_elsewhere() {
+        let mut mysql = TableBuilder::new("posts", DatabaseType::MySQL);
+        mysql.enum_col("status", &["draft", "published"]);
+        assert!(mysql.columns[0].col_type.starts_with("ENUM("));
+
+        let mut pg = TableBuilder::new("posts", DatabaseType::Postgres);
+        pg.enum_col("status", &["draft", "published"]);
+        assert!(pg.columns[0].col_type.contains("CHECK (status IN ("));
+    }
+
+    #[test]
+    fn json_column_type_depends_on_database() {
+        let mut pg = TableBuilder::new("t", DatabaseType::Postgres);
+        pg.json("data");
+        assert_eq!(pg.columns[0].col_type, "JSONB");
+
+        let mut mysql = TableBuilder::new("t", DatabaseType::MySQL);
+        mysql.json("data");
+        assert_eq!(mysql.columns[0].col_type, "JSON");
+
+        let mut sqlite = TableBuilder::new("t", DatabaseType::SQLite);
+        sqlite.json("data");
+        assert_eq!(sqlite.columns[0].col_type, "TEXT");
     }
 }

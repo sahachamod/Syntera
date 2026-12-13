@@ -67,8 +67,7 @@ impl SyntaraApp {
         self.config.cors = config.cors();
         self.config.crypto = config.crypto();
         self.config.base_path = base_path;
-        self.config.env =
-            std::env::var("SYNTARA_ENV").unwrap_or_else(|_| "development".into());
+        self.config.env = std::env::var("SYNTARA_ENV").unwrap_or_else(|_| "development".into());
 
         self.state = Some(AppState {
             config,
@@ -109,8 +108,7 @@ impl SyntaraApp {
 
         let cors = &self.config.cors;
 
-        let mut layer = CorsLayer::new()
-            .max_age(std::time::Duration::from_secs(cors.max_age_secs));
+        let mut layer = CorsLayer::new().max_age(std::time::Duration::from_secs(cors.max_age_secs));
 
         if cors.allowed_origins.contains(&"*".to_string()) {
             layer = layer.allow_origin(Any);

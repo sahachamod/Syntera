@@ -3,9 +3,9 @@ use std::path::Path;
 
 use console::style;
 
-use crate::GenerateComponent;
-use crate::templates::{TemplateEngine, ComponentData};
 use super::{ensure_syntara_project, to_pascal_case, to_snake_case};
+use crate::templates::{ComponentData, TemplateEngine};
+use crate::GenerateComponent;
 
 fn read_toml_value(key: &str) -> String {
     let content = fs::read_to_string("syntara.toml").unwrap_or_default();
@@ -22,12 +22,20 @@ fn read_toml_value(key: &str) -> String {
 
 fn read_css_framework() -> String {
     let v = read_toml_value("css_framework");
-    if v.is_empty() { "none".to_string() } else { v }
+    if v.is_empty() {
+        "none".to_string()
+    } else {
+        v
+    }
 }
 
 fn read_db_driver() -> String {
     let v = read_toml_value("driver");
-    if v.is_empty() { "postgres".to_string() } else { v }
+    if v.is_empty() {
+        "postgres".to_string()
+    } else {
+        v
+    }
 }
 
 pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
@@ -36,7 +44,13 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
 
     match component {
         GenerateComponent::Controller { name, api } => {
-            generate_file(&engine, "controller", &name, "src/app/http/controllers", Some(api))?;
+            generate_file(
+                &engine,
+                "controller",
+                &name,
+                "src/app/http/controllers",
+                Some(api),
+            )?;
         }
         GenerateComponent::Model { name, migration } => {
             generate_file(&engine, "model", &name, "src/app/models", None)?;
@@ -49,7 +63,13 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
             generate_migration(&engine, &name)?;
         }
         GenerateComponent::Middleware { name } => {
-            generate_file(&engine, "middleware", &name, "src/app/http/middleware", None)?;
+            generate_file(
+                &engine,
+                "middleware",
+                &name,
+                "src/app/http/middleware",
+                None,
+            )?;
         }
         GenerateComponent::Service { name } => {
             generate_file(&engine, "service", &name, "src/app/services", None)?;
@@ -63,7 +83,13 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
                 style("⚡").cyan().bold(),
                 style(to_pascal_case(&name)).green().bold()
             );
-            generate_file(&engine, "controller", &name, "src/app/http/controllers", Some(false))?;
+            generate_file(
+                &engine,
+                "controller",
+                &name,
+                "src/app/http/controllers",
+                Some(false),
+            )?;
             generate_file(&engine, "service", &name, "src/app/services", None)?;
             generate_file(&engine, "model", &name, "src/app/models", None)?;
             generate_file(&engine, "dto", &name, "src/app/http/requests", None)?;
@@ -74,11 +100,26 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
                 style("✅").green().bold(),
                 style(to_pascal_case(&name)).cyan()
             );
-            println!("    - Controller:  src/app/http/controllers/{}.rs", to_snake_case(&name));
-            println!("    - Service:     src/app/services/{}.rs", to_snake_case(&name));
-            println!("    - Model:       src/app/models/{}.rs", to_snake_case(&name));
-            println!("    - Request:     src/app/http/requests/{}.rs", to_snake_case(&name));
-            println!("    - Migration:   database/migrations/.._{}.rs", to_snake_case(&migration_name));
+            println!(
+                "    - Controller:  src/app/http/controllers/{}.rs",
+                to_snake_case(&name)
+            );
+            println!(
+                "    - Service:     src/app/services/{}.rs",
+                to_snake_case(&name)
+            );
+            println!(
+                "    - Model:       src/app/models/{}.rs",
+                to_snake_case(&name)
+            );
+            println!(
+                "    - Request:     src/app/http/requests/{}.rs",
+                to_snake_case(&name)
+            );
+            println!(
+                "    - Migration:   database/migrations/.._{}.rs",
+                to_snake_case(&migration_name)
+            );
             println!();
             return Ok(());
         }
@@ -144,23 +185,37 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
         }
         GenerateComponent::Button => generate_ui_component(&engine, "button", "createButton")?,
         GenerateComponent::Input => generate_ui_component(&engine, "input", "createInput")?,
-        GenerateComponent::Textarea => generate_ui_component(&engine, "textarea", "createTextarea")?,
+        GenerateComponent::Textarea => {
+            generate_ui_component(&engine, "textarea", "createTextarea")?
+        }
         GenerateComponent::Select => generate_ui_component(&engine, "select", "createSelect")?,
-        GenerateComponent::Checkbox => generate_ui_component(&engine, "checkbox", "createCheckbox")?,
+        GenerateComponent::Checkbox => {
+            generate_ui_component(&engine, "checkbox", "createCheckbox")?
+        }
         GenerateComponent::Radio => generate_ui_component(&engine, "radio", "createRadioGroup")?,
         GenerateComponent::Switch => generate_ui_component(&engine, "switch", "createSwitch")?,
         GenerateComponent::Slider => generate_ui_component(&engine, "slider", "createSlider")?,
-        GenerateComponent::Datepicker => generate_ui_component(&engine, "datepicker", "createDatePicker")?,
-        GenerateComponent::Timepicker => generate_ui_component(&engine, "timepicker", "createTimePicker")?,
-        GenerateComponent::Fileupload => generate_ui_component(&engine, "fileupload", "createFileUpload")?,
+        GenerateComponent::Datepicker => {
+            generate_ui_component(&engine, "datepicker", "createDatePicker")?
+        }
+        GenerateComponent::Timepicker => {
+            generate_ui_component(&engine, "timepicker", "createTimePicker")?
+        }
+        GenerateComponent::Fileupload => {
+            generate_ui_component(&engine, "fileupload", "createFileUpload")?
+        }
         GenerateComponent::Search => generate_ui_component(&engine, "search", "createSearchInput")?,
         GenerateComponent::Label => generate_ui_component(&engine, "label", "createLabel")?,
         GenerateComponent::Tooltip => generate_ui_component(&engine, "tooltip", "createTooltip")?,
         GenerateComponent::Badge => generate_ui_component(&engine, "badge", "createBadge")?,
         GenerateComponent::Avatar => generate_ui_component(&engine, "avatar", "createAvatar")?,
         GenerateComponent::Spinner => generate_ui_component(&engine, "spinner", "createSpinner")?,
-        GenerateComponent::Progress => generate_ui_component(&engine, "progress", "createProgressBar")?,
-        GenerateComponent::Skeleton => generate_ui_component(&engine, "skeleton", "createSkeleton")?,
+        GenerateComponent::Progress => {
+            generate_ui_component(&engine, "progress", "createProgressBar")?
+        }
+        GenerateComponent::Skeleton => {
+            generate_ui_component(&engine, "skeleton", "createSkeleton")?
+        }
     }
 
     Ok(())
@@ -205,7 +260,13 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
         style(to_pascal_case(name)).green().bold()
     );
 
-    generate_file(engine, "controller", name, "src/app/http/controllers", Some(api))?;
+    generate_file(
+        engine,
+        "controller",
+        name,
+        "src/app/http/controllers",
+        Some(api),
+    )?;
     generate_file(engine, "model", name, "src/app/models", None)?;
     generate_file(engine, "service", name, "src/app/services", None)?;
     generate_file(engine, "dto", name, "src/app/http/requests", None)?;
@@ -221,11 +282,26 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
         style(to_pascal_case(name)).cyan()
     );
     println!("    {}  Files created:", style("📁").cyan());
-    println!("    - Controller:  src/app/http/controllers/{}.rs", to_snake_case(name));
-    println!("    - Model:       src/app/models/{}.rs", to_snake_case(name));
-    println!("    - Service:     src/app/services/{}.rs", to_snake_case(name));
-    println!("    - Request:     src/app/http/requests/{}.rs", to_snake_case(name));
-    println!("    - Migration:   database/migrations/.._{}.rs", to_snake_case(&migration_name));
+    println!(
+        "    - Controller:  src/app/http/controllers/{}.rs",
+        to_snake_case(name)
+    );
+    println!(
+        "    - Model:       src/app/models/{}.rs",
+        to_snake_case(name)
+    );
+    println!(
+        "    - Service:     src/app/services/{}.rs",
+        to_snake_case(name)
+    );
+    println!(
+        "    - Request:     src/app/http/requests/{}.rs",
+        to_snake_case(name)
+    );
+    println!(
+        "    - Migration:   database/migrations/.._{}.rs",
+        to_snake_case(&migration_name)
+    );
     println!("    - Test:        tests/unit/{}.rs", to_snake_case(name));
     println!();
     println!("    {}  Next steps:", style("→").cyan());
@@ -265,7 +341,12 @@ fn generate_frontend_component(
             let css_dir = Path::new("frontend/src/assets/css/components");
             fs::create_dir_all(css_dir)?;
             let css_path = css_dir.join(format!("{}.css", to_snake_case(name)));
-            write_file(&css_path, &css_content, &format!("{} styles", template), name)?;
+            write_file(
+                &css_path,
+                &css_content,
+                &format!("{} styles", template),
+                name,
+            )?;
         }
     }
 
@@ -276,7 +357,11 @@ fn generate_frontend_component(
     );
     println!("    CSS framework: {}\n", style(&css).dim());
     println!("    {}  Import in your app:", style("→").cyan());
-    println!("    import {{ create{} }} from './components/{}.js';", to_pascal_case(name), to_snake_case(name));
+    println!(
+        "    import {{ create{} }} from './components/{}.js';",
+        to_pascal_case(name),
+        to_snake_case(name)
+    );
     println!();
 
     Ok(())
@@ -304,7 +389,10 @@ fn generate_ui_component(
     );
     println!("    CSS framework: {}\n", style(&css).dim());
     println!("    {}  Import:", style("→").cyan());
-    println!("    import {{ {} }} from './components/ui/{}.js';", export_fn, component);
+    println!(
+        "    import {{ {} }} from './components/ui/{}.js';",
+        export_fn, component
+    );
     println!();
 
     Ok(())
@@ -317,7 +405,9 @@ fn generate_frontend_page(
 ) -> anyhow::Result<()> {
     let css = read_css_framework();
     let db = read_db_driver();
-    let data = ComponentData::new(name).with_css(css.clone()).with_db(db.clone());
+    let data = ComponentData::new(name)
+        .with_css(css.clone())
+        .with_db(db.clone());
 
     // ── Frontend page ──
     let js_content = engine.render(&format!("frontend/{}.js", template), &data)?;
@@ -368,7 +458,12 @@ fn generate_frontend_page(
         fs::create_dir_all(mig_dir)?;
         let ts = chrono::Utc::now().format("%Y%m%d%H%M%S").to_string();
         let mig_path = mig_dir.join(format!("{}_create_users_table.sql", ts));
-        write_file(&mig_path, &migration_content, "migration", "create_users_table")?;
+        write_file(
+            &mig_path,
+            &migration_content,
+            "migration",
+            "create_users_table",
+        )?;
 
         // Wire auth routes into api.rs
         let api_path = Path::new("src/routes/api.rs");
@@ -410,7 +505,12 @@ fn generate_frontend_page(
                     _ => "\nargon2 = \"0.5\"\nsqlx = { version = \"0.8\", features = [\"runtime-tokio-rustls\", \"postgres\"] }",
                 };
                 if let Some(pos) = cargo_content.find("\n[profile") {
-                    let new_cargo = format!("{}{}{}", &cargo_content[..pos], db_dep, &cargo_content[pos..]);
+                    let new_cargo = format!(
+                        "{}{}{}",
+                        &cargo_content[..pos],
+                        db_dep,
+                        &cargo_content[pos..]
+                    );
                     fs::write(cargo_path, new_cargo)?;
                 } else {
                     let new_cargo = format!("{}{}\n", cargo_content.trim_end(), db_dep);
@@ -425,7 +525,11 @@ fn generate_frontend_page(
         }
     }
 
-    let fn_name = if template == "signin" { "renderSignIn" } else { "renderSignUp" };
+    let fn_name = if template == "signin" {
+        "renderSignIn"
+    } else {
+        "renderSignUp"
+    };
     println!(
         "\n  {} Auth page {} generated!",
         style("✅").green().bold(),
@@ -434,7 +538,11 @@ fn generate_frontend_page(
     println!("    CSS framework: {}", style(&css).dim());
     println!("    Database:      {}\n", style(&db).dim());
     println!("    {}  Frontend:", style("📁").cyan());
-    println!("    import {{ {} }} from './pages/{}.js';", fn_name, to_snake_case(name));
+    println!(
+        "    import {{ {} }} from './pages/{}.js';",
+        fn_name,
+        to_snake_case(name)
+    );
     println!();
     println!("    {}  Backend API endpoints:", style("🔗").cyan());
     println!("    POST /auth/register   Register a new user");
@@ -450,12 +558,7 @@ fn generate_frontend_page(
 
 fn write_file(path: &Path, content: &str, kind: &str, name: &str) -> anyhow::Result<()> {
     if path.exists() {
-        anyhow::bail!(
-            "{} '{}' already exists at {}",
-            kind,
-            name,
-            path.display()
-        );
+        anyhow::bail!("{} '{}' already exists at {}", kind, name, path.display());
     }
     fs::write(path, content)?;
     println!(

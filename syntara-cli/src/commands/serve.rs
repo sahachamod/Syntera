@@ -21,10 +21,7 @@ pub async fn execute(host: &str, port: u16, reload: bool) -> anyhow::Result<()> 
     })?;
 
     loop {
-        println!(
-            "  {} Building project...",
-            style("→").cyan()
-        );
+        println!("  {} Building project...", style("→").cyan());
 
         let build = Command::new("cargo")
             .args(["build"])
@@ -37,18 +34,28 @@ pub async fn execute(host: &str, port: u16, reload: bool) -> anyhow::Result<()> 
                 println!(
                     "\n  {} Server running at {}\n",
                     style("✓").green().bold(),
-                    style(format!("http://{}:{}", host, port)).cyan().underlined()
+                    style(format!("http://{}:{}", host, port))
+                        .cyan()
+                        .underlined()
                 );
                 println!("  {} Press Ctrl+C to stop\n", style("→").dim());
 
                 let mut child = Command::new("cargo")
-                    .args(["run", "--", "serve", "--host", host, "--port", &port.to_string()])
+                    .args([
+                        "run",
+                        "--",
+                        "serve",
+                        "--host",
+                        host,
+                        "--port",
+                        &port.to_string(),
+                    ])
                     .stdout(Stdio::inherit())
                     .stderr(Stdio::inherit())
                     .spawn()?;
 
                 if reload {
-                    use notify::{Watcher, RecursiveMode, Config};
+                    use notify::{Config, RecursiveMode, Watcher};
                     let (tx, rx) = std::sync::mpsc::channel();
                     let mut watcher = notify::RecommendedWatcher::new(tx, Config::default())?;
                     watcher.watch(std::path::Path::new("src"), RecursiveMode::Recursive)?;
@@ -62,9 +69,10 @@ pub async fn execute(host: &str, port: u16, reload: bool) -> anyhow::Result<()> 
 
                         match rx.recv_timeout(std::time::Duration::from_millis(500)) {
                             Ok(Ok(event)) => {
-                                let has_rs = event.paths.iter().any(|p| {
-                                    p.extension().map_or(false, |e| e == "rs")
-                                });
+                                let has_rs = event
+                                    .paths
+                                    .iter()
+                                    .any(|p| p.extension().is_some_and(|e| e == "rs"));
                                 if has_rs {
                                     println!(
                                         "\n  {} File changed, restarting...\n",

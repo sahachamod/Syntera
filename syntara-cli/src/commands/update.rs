@@ -7,7 +7,11 @@ pub async fn execute(check: bool) -> anyhow::Result<()> {
     );
 
     let current = env!("CARGO_PKG_VERSION");
-    println!("  {} Current version: {}", style("→").dim(), style(current).cyan());
+    println!(
+        "  {} Current version: {}",
+        style("→").dim(),
+        style(current).cyan()
+    );
 
     println!(
         "  {} Latest version:  {}",

@@ -88,7 +88,9 @@ pub fn controller(args: TokenStream, input: TokenStream) -> TokenStream {
     };
 
     let name = &input.ident;
-    let path = args.path.unwrap_or_else(|| format!("/{}", to_snake_case(&name.to_string())));
+    let path = args
+        .path
+        .unwrap_or_else(|| format!("/{}", to_snake_case(&name.to_string())));
 
     let expanded = quote! {
         #input
@@ -118,7 +120,9 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     };
 
     let name = &input.ident;
-    let table = args.table.unwrap_or_else(|| pluralize(&to_snake_case(&name.to_string())));
+    let table = args
+        .table
+        .unwrap_or_else(|| pluralize(&to_snake_case(&name.to_string())));
     let pk = args.primary_key.unwrap_or_else(|| "id".to_string());
     let timestamps = args.timestamps.unwrap_or(true);
     let soft_deletes = args.soft_deletes.unwrap_or(false);
@@ -347,9 +351,19 @@ fn to_snake_case(s: &str) -> String {
 }
 
 fn pluralize(s: &str) -> String {
-    if s.ends_with('s') || s.ends_with("sh") || s.ends_with("ch") || s.ends_with('x') || s.ends_with('z') {
+    if s.ends_with('s')
+        || s.ends_with("sh")
+        || s.ends_with("ch")
+        || s.ends_with('x')
+        || s.ends_with('z')
+    {
         format!("{s}es")
-    } else if s.ends_with('y') && !s.ends_with("ay") && !s.ends_with("ey") && !s.ends_with("oy") && !s.ends_with("uy") {
+    } else if s.ends_with('y')
+        && !s.ends_with("ay")
+        && !s.ends_with("ey")
+        && !s.ends_with("oy")
+        && !s.ends_with("uy")
+    {
         format!("{}ies", &s[..s.len() - 1])
     } else {
         format!("{s}s")

@@ -3,8 +3,8 @@ use std::path::Path;
 
 use console::style;
 
-use crate::PluginAction;
 use super::ensure_syntara_project;
+use crate::PluginAction;
 
 pub async fn execute(action: PluginAction) -> anyhow::Result<()> {
     ensure_syntara_project()?;
@@ -17,16 +17,16 @@ pub async fn execute(action: PluginAction) -> anyhow::Result<()> {
 }
 
 async fn list() -> anyhow::Result<()> {
-    println!(
-        "\n  {} Installed Plugins\n",
-        style("*").cyan().bold()
-    );
+    println!("\n  {} Installed Plugins\n", style("*").cyan().bold());
 
     let plugins = load_plugins()?;
 
     if plugins.is_empty() {
         println!("  {} No plugins installed.\n", style("→").dim());
-        println!("  {} Install with: syntara plugin add <name>\n", style("→").cyan());
+        println!(
+            "  {} Install with: syntara plugin add <name>\n",
+            style("→").cyan()
+        );
         return Ok(());
     }
 
@@ -34,7 +34,11 @@ async fn list() -> anyhow::Result<()> {
         println!("  {} {}", style("•").cyan(), plugin);
     }
 
-    println!("\n  {} {} plugin(s) installed.\n", style("→").dim(), plugins.len());
+    println!(
+        "\n  {} {} plugin(s) installed.\n",
+        style("→").dim(),
+        plugins.len()
+    );
 
     Ok(())
 }

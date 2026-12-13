@@ -5,7 +5,11 @@ use clap::{Parser, Subcommand};
 use console::style;
 
 #[derive(Parser)]
-#[command(name = "syntara", version, about = "Syntara Framework - Production-grade, security-first web framework")]
+#[command(
+    name = "syntara",
+    version,
+    about = "Syntara Framework - Production-grade, security-first web framework"
+)]
 pub struct SyntaraCli {
     #[command(subcommand)]
     command: Commands,
@@ -475,9 +479,19 @@ async fn run(cli: SyntaraCli) -> anyhow::Result<()> {
     match cli.command {
         Commands::New { name, defaults } => commands::new::execute(&name, defaults).await,
         Commands::Generate { component } => commands::generate::execute(component).await,
-        Commands::Serve { port, host, reload } => commands::serve::execute(&host, port, reload).await,
-        Commands::Build { target, docker, lto } => commands::build::execute(target, docker, lto).await,
-        Commands::Test { filter, coverage, watch } => commands::test_cmd::execute(filter, coverage, watch).await,
+        Commands::Serve { port, host, reload } => {
+            commands::serve::execute(&host, port, reload).await
+        }
+        Commands::Build {
+            target,
+            docker,
+            lto,
+        } => commands::build::execute(target, docker, lto).await,
+        Commands::Test {
+            filter,
+            coverage,
+            watch,
+        } => commands::test_cmd::execute(filter, coverage, watch).await,
         Commands::Db { action } => commands::db::execute(action).await,
         Commands::Routes { json, method } => commands::routes::execute(json, method).await,
         Commands::Crypto { action } => commands::crypto_cmd::execute(action).await,
