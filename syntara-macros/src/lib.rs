@@ -140,14 +140,14 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
 
     let soft_delete_impl = soft_deletes.then(|| {
         quote! {
-            impl syntara_orm::SoftDelete for #name {}
+            impl syntara_core::prelude::SoftDelete for #name {}
         }
     });
 
     let expanded = quote! {
         #input
 
-        impl syntara_orm::Model for #name {
+        impl syntara_core::prelude::Model for #name {
             fn table_name() -> &'static str {
                 #table
             }
@@ -164,14 +164,14 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
                 #timestamps
             }
 
-            fn from_json(data: serde_json::Value) -> syntara_orm::OrmResult<Self> {
+            fn from_json(data: serde_json::Value) -> syntara_core::prelude::OrmResult<Self> {
                 serde_json::from_value(data)
-                    .map_err(|e| syntara_orm::OrmError::SerializationError(e.to_string()))
+                    .map_err(|e| syntara_core::prelude::OrmError::SerializationError(e.to_string()))
             }
 
-            fn to_json(&self) -> syntara_orm::OrmResult<serde_json::Value> {
+            fn to_json(&self) -> syntara_core::prelude::OrmResult<serde_json::Value> {
                 serde_json::to_value(self)
-                    .map_err(|e| syntara_orm::OrmError::SerializationError(e.to_string()))
+                    .map_err(|e| syntara_core::prelude::OrmError::SerializationError(e.to_string()))
             }
         }
 
