@@ -2,8 +2,10 @@
 //! `use syntara_core::prelude::*;`
 //!
 //! Re-exports the application bootstrap types, configuration structs, error type,
-//! router, and the `axum`/`serde_json` pieces used in nearly every handler, so
-//! route and controller modules rarely need their own extra `use` statements.
+//! router, the ORM's `Model`/`SoftDelete` traits and connection type, and the
+//! `axum`/`serde_json` pieces used in nearly every handler, so route, controller
+//! and model modules rarely need their own extra `use` statements — including no
+//! direct `syntara-orm` dependency, since it's all reachable through here.
 
 pub use crate::app::{AppConfig, AppState, SyntaraApp};
 pub use crate::config::{
@@ -13,6 +15,8 @@ pub use crate::controller::Controller;
 pub use crate::error::SyntaraError;
 pub use crate::router::SyntaraRouter;
 pub use crate::Syntara;
+
+pub use syntara_orm::{ConnectionPool, Model, OrmError, OrmResult, SoftDelete};
 
 pub use axum::extract::{Json, Path, Query, State};
 pub use axum::http::StatusCode;

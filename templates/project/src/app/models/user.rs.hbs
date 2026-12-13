@@ -1,26 +1,68 @@
-use serde::{Deserialize, Serialize};
+use syntara_core::prelude::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct User {
-    pub id: i64,
+    pub id: Option<i64>,
     pub name: String,
     pub email: String,
     #[serde(skip_serializing)]
     pub password: String,
-    pub created_at: chrono::DateTime<chrono::Utc>,
-    pub updated_at: chrono::DateTime<chrono::Utc>,
+    pub created_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub updated_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-impl User {
-    pub fn table_name() -> &'static str {
+impl Model for User {
+    fn table_name() -> &'static str {
         "users"
     }
 
-    pub fn primary_key() -> &'static str {
-        "id"
+    fn fillable() -> &'static [&'static str] {
+        &["name", "email", "password"]
     }
 
-    pub fn hidden_fields() -> &'static [&'static str] {
+    fn hidden() -> &'static [&'static str] {
         &["password"]
+    }
+
+    fn from_json(data: JsonValue) -> OrmResult<Self> {
+        Ok(Self {
+            id: data.get("id").and_then(JsonValue::as_i64),
+            name: data
+                .get("name")
+                .and_then(JsonValue::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            email: data
+                .get("email")
+                .and_then(JsonValue::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            password: data
+                .get("password")
+                .and_then(JsonValue::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            created_at: data
+                .get("created_at")
+                .and_then(JsonValue::as_str)
+                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+                .map(|dt| dt.with_timezone(&chrono::Utc)),
+            updated_at: data
+                .get("updated_at")
+                .and_then(JsonValue::as_str)
+                .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+                .map(|dt| dt.with_timezone(&chrono::Utc)),
+        })
+    }
+
+    fn to_json(&self) -> OrmResult<JsonValue> {
+        Ok(json!({
+            "id": self.id,
+            "name": self.name,
+            "email": self.email,
+            "password": self.password,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+        }))
     }
 }

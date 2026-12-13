@@ -117,7 +117,7 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
                 to_snake_case(&name)
             );
             println!(
-                "    - Migration:   database/migrations/.._{}.rs",
+                "    - Migration:   migrations/.._{}.sql",
                 to_snake_case(&migration_name)
             );
             println!();
@@ -242,13 +242,25 @@ fn generate_file(
 }
 
 fn generate_migration(engine: &TemplateEngine, name: &str) -> anyhow::Result<()> {
-    let data = ComponentData::new(name);
+    let mut data = ComponentData::new(name);
+    data.db_driver = read_db_driver();
+    // Migration names conventionally read like "create_posts_table" — pull the
+    // subject out so the generated SQL targets "posts", not the literal name
+    // (which `ComponentData::new` would otherwise pluralize into "create_posts_tables").
+    if let Some(subject) = to_snake_case(name).strip_prefix("create_").and_then(|s| {
+        s.strip_suffix("_table")
+            .or_else(|| s.strip_suffix("_tables"))
+    }) {
+        // The subject is already plural by convention ("create_posts_table" →
+        // "posts") — snake_case only, don't re-pluralize it.
+        data.table_name = subject.to_string();
+    }
     let content = engine.render("migration", &data)?;
 
-    let dir = Path::new("database/migrations");
+    let dir = Path::new("migrations");
     fs::create_dir_all(dir)?;
 
-    let filename = format!("{}_{}.rs", data.timestamp, to_snake_case(name));
+    let filename = format!("{}_{}.sql", data.timestamp, to_snake_case(name));
     let file_path = dir.join(&filename);
     write_file(&file_path, &content, "migration", name)
 }
@@ -299,7 +311,7 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
         to_snake_case(name)
     );
     println!(
-        "    - Migration:   database/migrations/.._{}.rs",
+        "    - Migration:   migrations/.._{}.sql",
         to_snake_case(&migration_name)
     );
     println!("    - Test:        tests/unit/{}.rs", to_snake_case(name));
@@ -454,7 +466,7 @@ fn generate_frontend_page(
 
         // SQL migration
         let migration_content = engine.render("frontend/create_users_migration.sql", &data)?;
-        let mig_dir = Path::new("database/migrations");
+        let mig_dir = Path::new("migrations");
         fs::create_dir_all(mig_dir)?;
         let ts = chrono::Utc::now().format("%Y%m%d%H%M%S").to_string();
         let mig_path = mig_dir.join(format!("{}_create_users_table.sql", ts));

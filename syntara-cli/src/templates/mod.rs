@@ -388,7 +388,7 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_template_string("model", include_str!("../../../templates/model.rs.hbs"))?;
         hbs.register_template_string(
             "migration",
-            include_str!("../../../templates/migration.rs.hbs"),
+            include_str!("../../../templates/migration.sql.hbs"),
         )?;
         hbs.register_template_string(
             "middleware",

@@ -4000,6 +4000,7 @@ name = "syntara-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "base64 0.22.1",
  "chrono",
  "clap",
@@ -4012,7 +4013,10 @@ dependencies = [
  "rand 0.8.8",
  "serde",
  "serde_json",
+ "syntara-orm",
  "tokio",
+ "toml",
+ "url",
  "walkdir",
 ]
 
@@ -4043,6 +4047,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_urlencoded",
+ "syntara-orm",
  "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite",
