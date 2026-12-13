@@ -15,11 +15,36 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Doc comments on the main public types across all library crates.
 - CI now runs `check`/`test` on Linux, macOS and Windows, and `clippy` with
   `--all-targets` (it previously never linted test code).
+- `syntara db seed [--class <name>]` now actually runs the project's
+  seeders (real `syntara_orm::seeder::Seeder`/`SeederRunner`), by shelling
+  out to `cargo run -- --seed`, since seeders are project-specific Rust
+  code the CLI binary has no way to load directly. `syntara db refresh`
+  now calls it too, matching what it already claimed to do.
+- `syntara generate factory <name>`, backed by the real
+  `syntara_orm::seeder::Factory` (there was previously no generator for
+  it at all).
+- `syntara-cli/tests/generate_compiles.rs`: scaffolds a real project, runs
+  one of every `syntara generate` component plus a `#[model]`-decorated
+  struct, wires up the manual module registrations the CLI's own output
+  asks for, and runs `cargo check --all-targets` against the result — a
+  regression test for the class of bug fixed below, where generated code
+  looked plausible but never compiled.
+- `syntara-macros/tests/macros.rs`: each macro exercised against the real
+  downstream type it claims to implement (including a real axum request
+  through a `#[guard]`-generated middleware function), not just checked
+  for "compiles".
 
 ### Changed
 - `syntara-core`: `router`, `request`, `response` and `middleware` moved under
   an `http` submodule. The flat `syntara_core::router`/`request`/`response`/
   `middleware` paths still work via re-exports.
+- Generated projects now pin `syntara-core`/`syntara-macros` to a specific
+  commit instead of tracking `branch = "main"`, so an in-progress push to
+  this repo can't break an already-scaffolded project's next `cargo build`.
+- README: clarified that only 5 of the "100+" listed database drivers have
+  a real `connect()` in `syntara-orm`, and only 3 of those (`postgres`,
+  `mysql`, `sqlite`) have working `Model` CRUD — the rest are accepted by
+  the project wizard for naming/defaults but aren't implemented.
 
 ### Fixed
 - `syntara-core`: JWT `Claims.custom` field failed to round-trip — tokens
@@ -29,6 +54,45 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   empty string and misread untyped/computed columns (e.g. `COUNT(*)`),
   because `sqlx-sqlite`'s `try_get::<String, _>` silently returns `Ok("")`
   for a `NULL` value instead of erroring.
+- Every `syntara generate <component>` template referenced APIs that don't
+  exist in `syntara-core`/`syntara-orm` (an imagined Express-style
+  Request/Response, a nonexistent `syntara_orm::prelude`, a
+  `#[derive(Model)]` macro, `DatabaseConnection`/`AppError`/`SeederError`/
+  `JobContext`/`Mailable`/`ChannelContext` types, a `TestApp` test harness)
+  — none of it compiled. Rewrote `controller`/`model`/`service`/`dto`/
+  `validator`/`guard`/`middleware`/`test`/`seed`/`listener`/`job`/`mail`/
+  `channel` against the real APIs; `syntara_core::prelude` now re-exports
+  enough (response helpers, validation, events/jobs/mail/websocket types,
+  `Seeder`/`Factory`, `async_trait`) that generated code needs only
+  `use syntara_core::prelude::*`.
+- `syntara-macros` was published and documented (`#[controller]`,
+  `#[model]`, `#[guard]`) but unusable: `#[model]` generated an `impl
+  Model` missing required methods and referenced `syntara_orm` by a path
+  that doesn't resolve in a generated project; `#[guard]` read role checks
+  off an implicit `user` variable that doesn't exist in the real
+  request-handling flow; `derive(Event)` implemented a trait named
+  `EventTrait`, which doesn't exist. Fixed `#[model]`, `#[guard]` and
+  `derive(Event)` to match the real APIs, and removed `#[get]`/`#[post]`/
+  `#[put]`/`#[patch]`/`#[delete]`/`#[middleware]`, which had no real
+  integration point to delegate to and were either no-ops or referenced
+  concepts (route dispatch by attribute, middleware "priority") nothing
+  else in the framework implements.
+- `DatabaseConfig::connection_url()` ignored the configured sqlite `path`
+  and used the generic `database` name as the file path instead — a
+  generated app using sqlite could migrate successfully and then fail
+  every query with "no such table", because it was connecting to a
+  different file than the one it had just migrated.
+- `to_plural()` (used for table/model names) turned an already-plural
+  word into a double-plural ("posts" → "postses") instead of leaving it
+  alone; `syntara-macros`' own copy of the same logic had the same bug.
+- `syntara generate test <name>` wrote to `tests/unit/`, a path Cargo's
+  integration-test discovery doesn't scan — every CLI-generated test,
+  however correct, was silently never compiled or run. `syntara generate
+  seed`/`factory` had the same bug one level worse: `database/seeders`
+  and `database/factories` (no `src/`) were never part of the compiled
+  crate at all. All three now land under `src/`.
+- Consolidated the duplicate `ApiResponse`/`ResponseBuilder` definitions
+  in `syntara_core::controller` and `syntara_core::http::response`.
 - `install.ps1`: force TLS 1.2, since stock/older Windows PowerShell can fail
   every download with "Could not create SSL/TLS secure channel" without it.
 - `install.ps1`: quote the VS Build Tools log path, which broke when a

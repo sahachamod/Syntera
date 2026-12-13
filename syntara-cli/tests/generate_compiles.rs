@@ -59,8 +59,7 @@ fn generated_project_with_one_of_every_component_compiles() {
     // doesn't need network access or a running database.
     let cargo_toml_path = project_dir.join("Cargo.toml");
     let cargo_toml = fs::read_to_string(&cargo_toml_path).unwrap();
-    let syntara_core_path = workspace_root.join("syntara-core");
-    let patched = regex_replace_dependency_line(&cargo_toml, &syntara_core_path);
+    let patched = use_local_workspace_paths(&cargo_toml, &workspace_root);
     fs::write(&cargo_toml_path, patched).unwrap();
 
     let syntara_toml_path = project_dir.join("syntara.toml");
@@ -89,6 +88,33 @@ fn generated_project_with_one_of_every_component_compiles() {
     append(
         &project_dir.join("src/app/http/requests/mod.rs"),
         "pub mod post;",
+    );
+
+    // syntara-macros isn't exercised by any `syntara generate` output, so
+    // write one directly: it's the other place this exact class of bug
+    // (generated/macro-expanded code referencing APIs that don't exist)
+    // showed up, and it needs its own coverage here.
+    fs::write(
+        project_dir.join("src/app/models/widget.rs"),
+        r#"
+use serde::{Deserialize, Serialize};
+use syntara_macros::model;
+
+#[model(soft_deletes = true)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Widget {
+    pub id: Option<i64>,
+    pub name: String,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
+    pub deleted_at: Option<String>,
+}
+"#,
+    )
+    .unwrap();
+    append(
+        &project_dir.join("src/app/models/mod.rs"),
+        "pub mod widget;",
     );
 
     // One of every other standalone generator, each under a name that
@@ -177,20 +203,23 @@ fn generated_project_with_one_of_every_component_compiles() {
     );
 }
 
-/// Replaces the `syntara-core = { git = ... }` dependency line with a path
-/// dependency, without pulling in a regex crate just for this one line.
-fn regex_replace_dependency_line(cargo_toml: &str, syntara_core_path: &Path) -> String {
+/// Replaces the `syntara-core`/`syntara-macros` `{ git = ... }` dependency
+/// lines with path dependencies into this workspace, without pulling in a
+/// regex crate just for two lines.
+fn use_local_workspace_paths(cargo_toml: &str, workspace_root: &Path) -> String {
     cargo_toml
         .lines()
         .map(|line| {
-            if line.starts_with("syntara-core") {
-                format!(
-                    "syntara-core = {{ path = {:?} }}",
-                    syntara_core_path.display().to_string()
-                )
-            } else {
-                line.to_string()
+            for crate_name in ["syntara-core", "syntara-macros"] {
+                if line.starts_with(crate_name) {
+                    let path = workspace_root.join(crate_name);
+                    return format!(
+                        "{crate_name} = {{ path = {:?} }}",
+                        path.display().to_string()
+                    );
+                }
             }
+            line.to_string()
         })
         .collect::<Vec<_>>()
         .join("\n")
