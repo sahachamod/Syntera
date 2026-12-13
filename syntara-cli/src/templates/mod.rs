@@ -74,6 +74,11 @@ pub struct ComponentData {
     pub api_only: bool,
     pub css_framework: String,
     pub db_driver: String,
+    /// The project's library crate name (for `tests/` files that import it).
+    pub crate_name: String,
+    /// Whether a controller with this name exists (the test template then
+    /// tests its routes).
+    pub has_controller: bool,
 }
 
 impl ComponentData {
@@ -90,7 +95,24 @@ impl ComponentData {
             api_only: false,
             css_framework: String::new(),
             db_driver: String::new(),
+            crate_name: "app".to_string(),
+            has_controller: false,
         }
+    }
+
+    pub fn with_crate_name(mut self, crate_name: String) -> Self {
+        self.crate_name = crate_name;
+        self
+    }
+
+    pub fn with_table_name(mut self, table_name: String) -> Self {
+        self.table_name = table_name;
+        self
+    }
+
+    pub fn with_controller(mut self, has_controller: bool) -> Self {
+        self.has_controller = has_controller;
+        self
     }
 
     pub fn with_event(mut self, event: Option<String>) -> Self {

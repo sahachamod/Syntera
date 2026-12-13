@@ -59,6 +59,9 @@ jobs:
         run: cargo build --release --target ${{ matrix.target }} -p syntara-cli
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          # Link the C runtime statically so syntara.exe runs on machines
+          # without the Visual C++ Redistributable (VCRUNTIME140.dll).
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
 
       - name: Package (Unix)
         if: matrix.os != 'windows-latest'

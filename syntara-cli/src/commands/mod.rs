@@ -28,13 +28,16 @@ pub fn ensure_syntara_project() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// `blog_post`, `blog-post` and `BlogPost` all become `BlogPost`. Letters after
+/// the first of each word keep their case, so names already in PascalCase or
+/// camelCase are not flattened.
 pub fn to_pascal_case(s: &str) -> String {
     s.split(['_', '-', ' '])
         .map(|word| {
             let mut chars = word.chars();
             match chars.next() {
                 None => String::new(),
-                Some(c) => c.to_uppercase().to_string() + &chars.as_str().to_lowercase(),
+                Some(c) => c.to_uppercase().to_string() + chars.as_str(),
             }
         })
         .collect()
@@ -71,4 +74,26 @@ pub fn to_plural(s: &str) -> String {
 
 pub fn to_table_name(s: &str) -> String {
     to_plural(&to_snake_case(s))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pascal_case_keeps_inner_capitals() {
+        assert_eq!(to_pascal_case("SendShipmentEmail"), "SendShipmentEmail");
+        assert_eq!(to_pascal_case("blogPost"), "BlogPost");
+        assert_eq!(to_pascal_case("blog_post"), "BlogPost");
+        assert_eq!(to_pascal_case("blog-post"), "BlogPost");
+        assert_eq!(to_pascal_case("post"), "Post");
+    }
+
+    #[test]
+    fn snake_case_and_table_name() {
+        assert_eq!(to_snake_case("OrderShipped"), "order_shipped");
+        assert_eq!(to_snake_case("order_shipped"), "order_shipped");
+        assert_eq!(to_table_name("BlogPost"), "blog_posts");
+        assert_eq!(to_table_name("Category"), "categories");
+    }
 }

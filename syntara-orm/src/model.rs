@@ -10,15 +10,7 @@ use crate::query::{QueryBuilder, Value};
 use crate::{OrmError, OrmResult};
 
 fn to_database_value(value: &Value) -> DatabaseValue {
-    match value {
-        Value::Null => DatabaseValue::Null,
-        Value::Bool(b) => DatabaseValue::Bool(*b),
-        Value::Int(i) => DatabaseValue::Int(*i),
-        Value::Float(f) => DatabaseValue::Float(*f),
-        Value::String(s) => DatabaseValue::String(s.clone()),
-        Value::Bytes(b) => DatabaseValue::Bytes(b.clone()),
-        Value::Json(j) => DatabaseValue::Json(j.clone()),
-    }
+    DatabaseValue::from(value)
 }
 
 fn unsupported_backend() -> OrmError {
@@ -125,13 +117,25 @@ pub enum Relation {
 ///
 /// `create`/`update_record` return the row as actually persisted: on Postgres
 /// via `RETURNING *`, and on MySQL/SQLite by re-reading the row after the
-/// write (using the driver's last-insert-id for `create`), so server-side
-/// defaults and generated columns are reflected in the returned value.
+/// write (by primary key, or the driver's last-insert-id for auto-increment
+/// keys), so server-side defaults and generated columns are reflected in the
+/// returned value.
+///
+/// `created_at`/`updated_at`/`deleted_at` are written as timestamps (native
+/// `TIMESTAMPTZ` on Postgres). For models with a UUID primary key, set
+/// [`Model::uuid_primary_key`] (`#[derive(Model)]` does this for a `Uuid`
+/// key field): `create` then generates the key when the data has none, and
+/// string ids passed to `find`/`update_record`/`delete_record` are bound as
+/// UUIDs, which Postgres requires for `UUID` columns.
 #[async_trait]
 pub trait Model: Send + Sync + Sized {
     fn table_name() -> &'static str;
     fn primary_key() -> &'static str {
         "id"
+    }
+    /// Whether the primary key is a UUID (rather than an integer or text).
+    fn uuid_primary_key() -> bool {
+        false
     }
     fn fillable() -> &'static [&'static str];
     fn hidden() -> &'static [&'static str] {
@@ -151,10 +155,23 @@ pub trait Model: Send + Sync + Sized {
         QueryBuilder::new().table(Self::table_name())
     }
 
+    /// Converts an id given to `find`/`update_record`/`delete_record` into the
+    /// value bound for the primary key: for a UUID key, a string that parses
+    /// as a UUID (e.g. from a `Path<String>` extractor) becomes [`Value::Uuid`].
+    fn key_value(id: Value) -> Value {
+        match id {
+            Value::String(s) if Self::uuid_primary_key() => match uuid::Uuid::parse_str(&s) {
+                Ok(u) => Value::Uuid(u),
+                Err(_) => Value::String(s),
+            },
+            other => other,
+        }
+    }
+
     async fn find(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<Self> {
         let (sql, params) = Self::query()
             .for_database(pool.db_type())
-            .where_eq(Self::primary_key(), id.into())
+            .where_eq(Self::primary_key(), Self::key_value(id.into()))
             .limit(1)
             .build_sql();
 
@@ -190,10 +207,23 @@ pub trait Model: Send + Sync + Sized {
             }
         }
 
+        // Bind a supplied key with its proper type, or generate a UUID key:
+        // MySQL/SQLite have no default for `Schema::uuid_id` columns.
+        let pk = Self::primary_key();
+        if let Some(entry) = insert_data.iter_mut().find(|(k, _)| k == pk) {
+            entry.1 = Self::key_value(std::mem::replace(&mut entry.1, Value::Null));
+        } else if Self::uuid_primary_key() {
+            insert_data.push((pk.to_string(), Value::Uuid(uuid::Uuid::new_v4())));
+        }
+        let key = insert_data
+            .iter()
+            .find(|(k, v)| k == pk && !v.is_null())
+            .map(|(_, v)| v.clone());
+
         if Self::timestamps() {
-            let now = chrono::Utc::now().to_rfc3339();
-            insert_data.push(("created_at".to_string(), Value::String(now.clone())));
-            insert_data.push(("updated_at".to_string(), Value::String(now)));
+            let now = Value::DateTime(chrono::Utc::now());
+            insert_data.push(("created_at".to_string(), now.clone()));
+            insert_data.push(("updated_at".to_string(), now));
         }
 
         let (sql, params) = Self::query()
@@ -208,9 +238,12 @@ pub trait Model: Send + Sync + Sized {
             }
             ConnectionPool::MySQL(_) | ConnectionPool::SQLite(_) => {
                 let result = execute_sql(pool, &sql, &params).await?;
-                match result.last_insert_id {
-                    Some(id) => Self::find(pool, id).await,
-                    None => Self::from_json(data),
+                // Re-read by the key we inserted, else by the auto-increment
+                // id (MySQL reports 0 when the table has none).
+                match (key, result.last_insert_id) {
+                    (Some(key), _) => Self::find(pool, key).await,
+                    (None, Some(id)) if id != 0 => Self::find(pool, id).await,
+                    _ => Self::from_json(data),
                 }
             }
             _ => Err(unsupported_backend()),
@@ -222,7 +255,7 @@ pub trait Model: Send + Sync + Sized {
         id: impl Into<Value> + Send,
         data: JsonValue,
     ) -> OrmResult<Self> {
-        let id = id.into();
+        let id = Self::key_value(id.into());
         let obj = data
             .as_object()
             .ok_or_else(|| OrmError::ValidationError("Expected JSON object".into()))?;
@@ -237,8 +270,10 @@ pub trait Model: Send + Sync + Sized {
         }
 
         if Self::timestamps() {
-            let now = chrono::Utc::now().to_rfc3339();
-            update_data.push(("updated_at".to_string(), Value::String(now)));
+            update_data.push((
+                "updated_at".to_string(),
+                Value::DateTime(chrono::Utc::now()),
+            ));
         }
 
         let (sql, params) = Self::query()
@@ -248,10 +283,10 @@ pub trait Model: Send + Sync + Sized {
             .build_sql();
 
         match pool {
-            ConnectionPool::Postgres(_) => {
-                let row = fetch_one_row(pool, &sql, &params).await?;
-                Self::from_json(row.to_json())
-            }
+            ConnectionPool::Postgres(_) => match fetch_optional_row(pool, &sql, &params).await? {
+                Some(row) => Self::from_json(row.to_json()),
+                None => Err(OrmError::NotFound),
+            },
             ConnectionPool::MySQL(_) | ConnectionPool::SQLite(_) => {
                 execute_sql(pool, &sql, &params).await?;
                 Self::find(pool, id).await
@@ -263,7 +298,7 @@ pub trait Model: Send + Sync + Sized {
     async fn delete_record(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
         let (sql, params) = Self::query()
             .for_database(pool.db_type())
-            .where_eq(Self::primary_key(), id.into())
+            .where_eq(Self::primary_key(), Self::key_value(id.into()))
             .delete()
             .build_sql();
 
@@ -312,13 +347,12 @@ pub trait SoftDelete: Model {
     }
 
     async fn soft_delete(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
-        let now = chrono::Utc::now().to_rfc3339();
         let (sql, params) = Self::query()
             .for_database(pool.db_type())
-            .where_eq(Self::primary_key(), id.into())
+            .where_eq(Self::primary_key(), Self::key_value(id.into()))
             .update(vec![(
                 Self::deleted_at_column().to_string(),
-                Value::String(now),
+                Value::DateTime(chrono::Utc::now()),
             )])
             .build_sql();
         execute_sql(pool, &sql, &params).await?;
@@ -326,9 +360,11 @@ pub trait SoftDelete: Model {
     }
 
     async fn restore(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
+        // `Value::Null` renders as a `NULL` literal, which Postgres accepts for
+        // a TIMESTAMPTZ column (a NULL bound as text would be rejected).
         let (sql, params) = Self::query()
             .for_database(pool.db_type())
-            .where_eq(Self::primary_key(), id.into())
+            .where_eq(Self::primary_key(), Self::key_value(id.into()))
             .update(vec![(Self::deleted_at_column().to_string(), Value::Null)])
             .build_sql();
         execute_sql(pool, &sql, &params).await?;

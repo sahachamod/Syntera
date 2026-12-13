@@ -1,51 +1,64 @@
-use syntara_core::testing::*;
+{{#if has_controller}}
+//! HTTP tests for the {{PascalName}} resource routes.
 
-#[tokio::test]
-async fn test_{{snake_name}}_index() {
-    let app = TestApp::new().await;
-    let response = app.get("/api/v1/{{snake_name}}").send().await;
+use std::sync::Arc;
 
-    assert_eq!(response.status(), 200);
-    let body: serde_json::Value = response.json().await;
-    assert!(body["data"].is_array());
+use axum::body::Body;
+use axum::http::Request;
+use syntara_core::prelude::*;
+use tower::ServiceExt;
+use {{crate_name}}::app::http::controllers::{{snake_name}}::{{PascalName}}Controller;
+
+fn app() -> Router {
+    let state = AppState {
+        config: Config::load(std::path::Path::new(".")).expect("load config"),
+        app_config: Arc::new(AppConfig::default()),
+    };
+    SyntaraRouter::new()
+        .resource("{{this.table_name}}", Arc::new({{PascalName}}Controller))
+        .into_axum_router()
+        .with_state(state)
+}
+
+async fn send(method: &str, uri: &str, body: &str) -> StatusCode {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("content-type", "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    app().oneshot(request).await.unwrap().status()
 }
 
 #[tokio::test]
-async fn test_{{snake_name}}_show() {
-    let app = TestApp::new().await;
-    let response = app.get("/api/v1/{{snake_name}}/1").send().await;
-
-    assert_eq!(response.status(), 200);
+async fn index_returns_ok() {
+    assert_eq!(send("GET", "/{{this.table_name}}", "").await, StatusCode::OK);
 }
 
 #[tokio::test]
-async fn test_{{snake_name}}_store() {
-    let app = TestApp::new().await;
-    let response = app
-        .post("/api/v1/{{snake_name}}")
-        .json(serde_json::json!({}))
-        .send()
-        .await;
-
-    assert_eq!(response.status(), 201);
+async fn show_returns_ok() {
+    assert_eq!(send("GET", "/{{this.table_name}}/1", "").await, StatusCode::OK);
 }
 
 #[tokio::test]
-async fn test_{{snake_name}}_update() {
-    let app = TestApp::new().await;
-    let response = app
-        .put("/api/v1/{{snake_name}}/1")
-        .json(serde_json::json!({}))
-        .send()
-        .await;
-
-    assert_eq!(response.status(), 200);
+async fn store_returns_created() {
+    assert_eq!(send("POST", "/{{this.table_name}}", "{}").await, StatusCode::CREATED);
 }
 
 #[tokio::test]
-async fn test_{{snake_name}}_destroy() {
-    let app = TestApp::new().await;
-    let response = app.delete("/api/v1/{{snake_name}}/1").send().await;
-
-    assert_eq!(response.status(), 200);
+async fn update_returns_ok() {
+    assert_eq!(send("PUT", "/{{this.table_name}}/1", "{}").await, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn destroy_returns_no_content() {
+    assert_eq!(send("DELETE", "/{{this.table_name}}/1", "").await, StatusCode::NO_CONTENT);
+}
+{{else}}
+//! Tests for {{PascalName}}.
+
+#[tokio::test]
+async fn {{snake_name}}_works() {
+    // TODO: exercise {{PascalName}} through the `{{crate_name}}` library crate
+}
+{{/if}}

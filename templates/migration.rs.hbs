@@ -1,22 +1,28 @@
-use syntara_orm::migration::*;
+use syntara_orm::prelude::*;
 
 pub struct Migration{{timestamp}};
 
 #[async_trait]
-impl MigrationTrait for Migration{{timestamp}} {
+impl Migration for Migration{{timestamp}} {
+    fn version(&self) -> &str {
+        "{{timestamp}}"
+    }
+
     fn name(&self) -> &str {
-        "{{timestamp}}_{{snake_name}}"
+        "{{snake_name}}"
     }
 
-    async fn up(&self, schema: &mut Schema) -> Result<(), MigrationError> {
+    async fn up(&self, schema: &mut Schema) -> OrmResult<()> {
         schema.create_table("{{this.table_name}}", |table| {
-            table.uuid("id").primary();
-            table.timestamp("created_at").default_now();
-            table.timestamp("updated_at").default_now();
-        }).await
+            table.uuid_id();
+            // TODO: add columns, e.g. table.string("title", 255);
+            table.timestamps();
+        });
+        Ok(())
     }
 
-    async fn down(&self, schema: &mut Schema) -> Result<(), MigrationError> {
-        schema.drop_table("{{this.table_name}}").await
+    async fn down(&self, schema: &mut Schema) -> OrmResult<()> {
+        schema.drop_table_if_exists("{{this.table_name}}");
+        Ok(())
     }
 }

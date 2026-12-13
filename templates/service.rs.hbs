@@ -1,37 +1,42 @@
 use syntara_core::prelude::*;
-use syntara_orm::prelude::*;
+use syntara_orm::ConnectionPool;
 
+/// Business logic for {{PascalName}}, kept out of the controller.
 pub struct {{PascalName}}Service {
-    db: DatabaseConnection,
+    pool: ConnectionPool,
 }
 
 impl {{PascalName}}Service {
-    pub fn new(db: DatabaseConnection) -> Self {
-        Self { db }
+    pub fn new(pool: ConnectionPool) -> Self {
+        Self { pool }
     }
 
-    pub async fn find_all(&self) -> Result<Vec<serde_json::Value>, AppError> {
-        // TODO: implement query
+    pub fn pool(&self) -> &ConnectionPool {
+        &self.pool
+    }
+
+    pub async fn find_all(&self) -> Result<Vec<JsonValue>, SyntaraError> {
+        // TODO: implement, e.g. `{{PascalName}}::all(&self.pool).await`
         Ok(vec![])
     }
 
-    pub async fn find_by_id(&self, id: &str) -> Result<Option<serde_json::Value>, AppError> {
-        // TODO: implement query
+    pub async fn find_by_id(&self, _id: &str) -> Result<Option<JsonValue>, SyntaraError> {
+        // TODO: implement, e.g. `{{PascalName}}::find(&self.pool, id).await`
         Ok(None)
     }
 
-    pub async fn create(&self, data: serde_json::Value) -> Result<serde_json::Value, AppError> {
-        // TODO: implement insert
+    pub async fn create(&self, data: JsonValue) -> Result<JsonValue, SyntaraError> {
+        // TODO: implement, e.g. `{{PascalName}}::create(&self.pool, data).await`
         Ok(data)
     }
 
-    pub async fn update(&self, id: &str, data: serde_json::Value) -> Result<serde_json::Value, AppError> {
-        // TODO: implement update
+    pub async fn update(&self, _id: &str, data: JsonValue) -> Result<JsonValue, SyntaraError> {
+        // TODO: implement, e.g. `{{PascalName}}::update_record(&self.pool, id, data).await`
         Ok(data)
     }
 
-    pub async fn delete(&self, id: &str) -> Result<bool, AppError> {
-        // TODO: implement delete
+    pub async fn delete(&self, _id: &str) -> Result<bool, SyntaraError> {
+        // TODO: implement, e.g. `{{PascalName}}::delete_record(&self.pool, id).await`
         Ok(true)
     }
 }

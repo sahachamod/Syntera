@@ -1,32 +1,24 @@
-use syntara_core::validation::{Validator, ValidationError, ValidationResult};
+use syntara_core::prelude::*;
+use syntara_core::validation::RuleValidator;
 
+/// Validation rules for {{PascalName}} request bodies. Each method returns
+/// `SyntaraError::Validation` (HTTP 422, with per-field messages) on failure.
 pub struct {{PascalName}}Validator;
 
 impl {{PascalName}}Validator {
-    pub fn validate_create(data: &serde_json::Value) -> ValidationResult {
-        let mut errors = Vec::new();
-
-        // TODO: add validation rules
-        // if data.get("name").and_then(|v| v.as_str()).map_or(true, |s| s.is_empty()) {
-        //     errors.push(ValidationError::new("name", "Name is required"));
-        // }
-
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors)
-        }
+    pub fn validate_create(data: &JsonValue) -> Result<(), SyntaraError> {
+        let _ = data;
+        RuleValidator::new()
+            // TODO: add rules, e.g.
+            // .required("name", data["name"].as_str().unwrap_or_default())
+            // .email("email", data["email"].as_str().unwrap_or_default())
+            .validate()
     }
 
-    pub fn validate_update(data: &serde_json::Value) -> ValidationResult {
-        let mut errors = Vec::new();
-
-        // TODO: add validation rules for update (fields are optional)
-
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors)
-        }
+    pub fn validate_update(data: &JsonValue) -> Result<(), SyntaraError> {
+        let _ = data;
+        RuleValidator::new()
+            // TODO: add rules for fields that may be updated (all optional)
+            .validate()
     }
 }

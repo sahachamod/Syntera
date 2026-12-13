@@ -80,6 +80,14 @@ impl Operator {
     }
 }
 
+/// A value bound to a query placeholder.
+///
+/// `Uuid` and `DateTime` are bound with their native database types where the
+/// backend has them (Postgres `UUID` / `TIMESTAMPTZ`), and as text on MySQL
+/// and SQLite (matching the `CHAR(36)` / `TEXT` columns [`crate::Schema`]
+/// creates there). Postgres does not implicitly convert a text parameter to
+/// `UUID` or `TIMESTAMPTZ`, so values for those columns must use these
+/// variants rather than `String`.
 #[derive(Debug, Clone)]
 pub enum Value {
     Null,
@@ -89,6 +97,14 @@ pub enum Value {
     String(String),
     Bytes(Vec<u8>),
     Json(serde_json::Value),
+    Uuid(uuid::Uuid),
+    DateTime(chrono::DateTime<chrono::Utc>),
+}
+
+impl Value {
+    pub fn is_null(&self) -> bool {
+        matches!(self, Self::Null)
+    }
 }
 
 impl std::fmt::Display for Value {
@@ -101,7 +117,27 @@ impl std::fmt::Display for Value {
             Self::String(s) => write!(f, "'{s}'"),
             Self::Bytes(b) => write!(f, "<bytes:{}>", b.len()),
             Self::Json(j) => write!(f, "{j}"),
+            Self::Uuid(u) => write!(f, "'{u}'"),
+            Self::DateTime(dt) => write!(f, "'{}'", dt.to_rfc3339()),
         }
+    }
+}
+
+impl From<uuid::Uuid> for Value {
+    fn from(u: uuid::Uuid) -> Self {
+        Self::Uuid(u)
+    }
+}
+
+impl From<chrono::DateTime<chrono::Utc>> for Value {
+    fn from(dt: chrono::DateTime<chrono::Utc>) -> Self {
+        Self::DateTime(dt)
+    }
+}
+
+impl<T: Into<Value>> From<Option<T>> for Value {
+    fn from(v: Option<T>) -> Self {
+        v.map(Into::into).unwrap_or(Self::Null)
     }
 }
 
@@ -198,6 +234,15 @@ enum QueryKind {
 /// a driver. Call [`QueryBuilder::for_database`] first if targeting anything
 /// other than Postgres (the default), since placeholder syntax (`$1` vs `?`) and
 /// `RETURNING` support differ by backend.
+///
+/// Values are always bound as parameters, but table and column names (and the
+/// strings passed to `select_raw`, `having`, `join`, `order_by`, `group_by`)
+/// are written into the SQL as given. Never pass request input to those.
+///
+/// A [`Value::Null`] is written as a `NULL` literal rather than bound, so it
+/// works for columns of any type: `where_eq(col, Value::Null)` renders
+/// `col IS NULL`, `where_not(col, Value::Null)` renders `col IS NOT NULL`, and
+/// a `NULL` in `insert`/`update` data renders as `NULL`.
 #[derive(Debug, Clone)]
 pub struct QueryBuilder {
     kind: QueryKind,
@@ -216,6 +261,9 @@ pub struct QueryBuilder {
     raw_bindings: Vec<Value>,
     distinct: bool,
     db_type: DatabaseType,
+    /// The first invalid input given to the builder (e.g. an unknown
+    /// operator), reported by [`QueryBuilder::try_build_sql`].
+    error: Option<String>,
 }
 
 impl QueryBuilder {
@@ -237,6 +285,7 @@ impl QueryBuilder {
             raw_bindings: Vec::new(),
             distinct: false,
             db_type: DatabaseType::Postgres,
+            error: None,
         }
     }
 
@@ -265,8 +314,31 @@ impl QueryBuilder {
         self
     }
 
+    /// Adds `column <op> value`. `op` must be one of the operators
+    /// [`Operator::parse`] accepts; anything else is recorded as an error, so
+    /// [`QueryBuilder::try_build_sql`] returns `Err` and
+    /// [`QueryBuilder::build_sql`] panics, instead of the query silently
+    /// running with a different operator.
     pub fn where_clause(mut self, column: &str, op: &str, value: impl Into<Value>) -> Self {
-        let operator = Operator::parse(op).unwrap_or(Operator::Eq);
+        match Operator::parse(op) {
+            Ok(operator) => self.wheres.push(WhereClause {
+                column: column.to_string(),
+                operator,
+                value: value.into(),
+            }),
+            Err(_) => {
+                if self.error.is_none() {
+                    self.error = Some(format!(
+                        "Unknown operator: {op} (in where clause on column `{column}`)"
+                    ));
+                }
+            }
+        }
+        self
+    }
+
+    /// Adds `column <operator> value` with an already-parsed [`Operator`].
+    pub fn where_op(mut self, column: &str, operator: Operator, value: impl Into<Value>) -> Self {
         self.wheres.push(WhereClause {
             column: column.to_string(),
             operator,
@@ -442,21 +514,70 @@ impl QueryBuilder {
     }
 
     /// Renders this query to `(sql, bindings)` for whichever operation was last
-    /// set (`select` by default, or `insert`/`update`/`delete`/`raw`).
-    pub fn build_sql(&self) -> (String, Vec<Value>) {
-        match &self.kind {
+    /// set (`select` by default, or `insert`/`update`/`delete`/`raw`), or
+    /// returns the first invalid input the builder was given (such as an
+    /// unknown operator passed to [`QueryBuilder::where_clause`]).
+    pub fn try_build_sql(&self) -> OrmResult<(String, Vec<Value>)> {
+        self.check()?;
+        Ok(match &self.kind {
             QueryKind::Select => self.build_select(),
             QueryKind::Insert => self.build_insert(),
             QueryKind::Update => self.build_update(),
             QueryKind::Delete => self.build_delete(),
             QueryKind::Raw(sql) => (sql.clone(), self.raw_bindings.clone()),
-        }
+        })
+    }
+
+    /// Like [`QueryBuilder::try_build_sql`], for queries built from fixed,
+    /// known-valid input.
+    ///
+    /// # Panics
+    ///
+    /// If the builder was given invalid input, such as an unknown operator.
+    /// Use [`QueryBuilder::try_build_sql`] when operators come from user input.
+    pub fn build_sql(&self) -> (String, Vec<Value>) {
+        self.try_build_sql()
+            .unwrap_or_else(|e| panic!("invalid query: {e}"))
     }
 
     /// Renders a `SELECT COUNT(*)` for this query's table, joins and `WHERE`
     /// clauses, ignoring columns, ordering, grouping and limit/offset — useful
     /// for computing pagination totals alongside a paginated `SELECT`.
+    pub fn try_build_count_sql(&self) -> OrmResult<(String, Vec<Value>)> {
+        self.check()?;
+        Ok(self.render_count())
+    }
+
+    /// Like [`QueryBuilder::try_build_count_sql`].
+    ///
+    /// # Panics
+    ///
+    /// If the builder was given invalid input, such as an unknown operator.
     pub fn build_count_sql(&self) -> (String, Vec<Value>) {
+        self.try_build_count_sql()
+            .unwrap_or_else(|e| panic!("invalid query: {e}"))
+    }
+
+    fn check(&self) -> OrmResult<()> {
+        match &self.error {
+            Some(e) => Err(OrmError::QueryFailed(e.clone())),
+            None => Ok(()),
+        }
+    }
+
+    /// Writes `value` into the SQL: a `NULL` literal for [`Value::Null`] (so it
+    /// is accepted by a column of any type), otherwise the next placeholder,
+    /// pushing the value onto `params`.
+    fn bind(&self, value: &Value, params: &mut Vec<Value>) -> String {
+        if value.is_null() {
+            return "NULL".to_string();
+        }
+        let placeholder = self.placeholder(params.len());
+        params.push(value.clone());
+        placeholder
+    }
+
+    fn render_count(&self) -> (String, Vec<Value>) {
         let mut params = Vec::new();
         let mut sql = format!("SELECT COUNT(*) as count FROM {}", self.table_name);
 
@@ -490,13 +611,11 @@ impl QueryBuilder {
     fn build_insert(&self) -> (String, Vec<Value>) {
         let mut params = Vec::new();
         let columns: Vec<&str> = self.insert_data.iter().map(|(k, _)| k.as_str()).collect();
-        let placeholders: Vec<String> = (0..self.insert_data.len())
-            .map(|i| self.placeholder(i))
+        let placeholders: Vec<String> = self
+            .insert_data
+            .iter()
+            .map(|(_, v)| self.bind(v, &mut params))
             .collect();
-
-        for (_, v) in &self.insert_data {
-            params.push(v.clone());
-        }
 
         let returning = match self.db_type {
             DatabaseType::Postgres => " RETURNING *",
@@ -519,13 +638,8 @@ impl QueryBuilder {
         let sets: Vec<String> = self
             .update_data
             .iter()
-            .enumerate()
-            .map(|(i, (col, _))| format!("{col} = {}", self.placeholder(i)))
+            .map(|(col, v)| format!("{col} = {}", self.bind(v, &mut params)))
             .collect();
-
-        for (_, v) in &self.update_data {
-            params.push(v.clone());
-        }
 
         let mut sql = format!("UPDATE {} SET {}", self.table_name, sets.join(", "));
         self.append_wheres(&mut sql, &mut params);
@@ -562,23 +676,25 @@ impl QueryBuilder {
 
     fn append_wheres(&self, sql: &mut String, params: &mut Vec<Value>) {
         let mut conditions = Vec::new();
-        let base_index = params.len();
 
-        for (i, w) in self.wheres.iter().enumerate() {
-            match w.operator {
-                Operator::IsNull | Operator::IsNotNull => {
-                    conditions.push(format!("{} {}", w.column, w.operator));
+        // Placeholders are numbered by how many values have actually been
+        // bound so far (not by clause position), since `IS NULL` clauses and
+        // `NULL` values take no placeholder.
+        for w in &self.wheres {
+            let condition = match (&w.operator, w.value.is_null()) {
+                (Operator::IsNull | Operator::IsNotNull, _) => {
+                    format!("{} {}", w.column, w.operator)
                 }
-                _ => {
-                    conditions.push(format!(
-                        "{} {} {}",
-                        w.column,
-                        w.operator,
-                        self.placeholder(base_index + i)
-                    ));
-                    params.push(w.value.clone());
-                }
-            }
+                (Operator::Eq, true) => format!("{} IS NULL", w.column),
+                (Operator::Ne, true) => format!("{} IS NOT NULL", w.column),
+                _ => format!(
+                    "{} {} {}",
+                    w.column,
+                    w.operator,
+                    self.bind(&w.value, params)
+                ),
+            };
+            conditions.push(condition);
         }
 
         for wi in &self.where_ins {
@@ -591,11 +707,8 @@ impl QueryBuilder {
                 continue;
             }
 
-            let start = params.len();
-            let placeholders: Vec<String> = (0..wi.values.len())
-                .map(|i| self.placeholder(start + i))
-                .collect();
-            params.extend(wi.values.clone());
+            let placeholders: Vec<String> =
+                wi.values.iter().map(|v| self.bind(v, params)).collect();
 
             let not = if wi.negated { "NOT " } else { "" };
             conditions.push(format!(
@@ -961,5 +1074,130 @@ mod tests {
             "SELECT COUNT(*) as count FROM posts JOIN users ON posts.user_id = users.id WHERE posts.published = $1"
         );
         assert_eq!(params.len(), 1);
+    }
+
+    #[test]
+    fn placeholders_after_is_null_start_at_one_on_postgres() {
+        // The soft-delete scope (`deleted_at IS NULL`) followed by a filter.
+        let (sql, params) = QueryBuilder::new()
+            .table("posts")
+            .where_null("deleted_at")
+            .where_eq("title", "kept")
+            .where_not_null("published_at")
+            .where_eq("author_id", 7i64)
+            .build_sql();
+        assert_eq!(
+            sql,
+            "SELECT * FROM posts WHERE deleted_at IS NULL AND title = $1 \
+             AND published_at IS NOT NULL AND author_id = $2"
+        );
+        assert_eq!(params.len(), 2);
+    }
+
+    #[test]
+    fn update_with_is_null_where_numbers_placeholders_by_bound_values() {
+        let (sql, params) = QueryBuilder::new()
+            .table("posts")
+            .where_null("deleted_at")
+            .where_eq("id", 3i64)
+            .update_map(vec![("title", "New")])
+            .build_sql();
+        assert_eq!(
+            sql,
+            "UPDATE posts SET title = $1 WHERE deleted_at IS NULL AND id = $2 RETURNING *"
+        );
+        assert_eq!(params.len(), 2);
+    }
+
+    #[test]
+    fn null_values_render_as_literals_so_any_column_type_accepts_them() {
+        let (sql, params) = QueryBuilder::new()
+            .table("posts")
+            .where_eq("id", 1i64)
+            .update(vec![
+                ("deleted_at".to_string(), Value::Null),
+                ("title".to_string(), Value::from("t")),
+            ])
+            .build_sql();
+        assert_eq!(
+            sql,
+            "UPDATE posts SET deleted_at = NULL, title = $1 WHERE id = $2 RETURNING *"
+        );
+        assert_eq!(params.len(), 2);
+
+        let (sql, params) = QueryBuilder::new()
+            .table("posts")
+            .insert(vec![
+                ("title".to_string(), Value::from("t")),
+                ("deleted_at".to_string(), Value::Null),
+            ])
+            .build_sql();
+        assert_eq!(
+            sql,
+            "INSERT INTO posts (title, deleted_at) VALUES ($1, NULL) RETURNING *"
+        );
+        assert_eq!(params.len(), 1);
+    }
+
+    #[test]
+    fn where_eq_and_where_not_with_null_become_is_null_checks() {
+        let (sql, params) = QueryBuilder::new()
+            .table("posts")
+            .where_eq("deleted_at", Value::Null)
+            .where_not("published_at", None::<i64>)
+            .where_eq("id", 1i64)
+            .build_sql();
+        assert_eq!(
+            sql,
+            "SELECT * FROM posts WHERE deleted_at IS NULL AND published_at IS NOT NULL AND id = $1"
+        );
+        assert_eq!(params.len(), 1);
+    }
+
+    #[test]
+    fn unknown_operator_is_an_error_not_silently_equals() {
+        let builder = QueryBuilder::new()
+            .table("users")
+            .where_clause("age", ">==", 5i64);
+        let err = builder.try_build_sql().unwrap_err();
+        assert!(err.to_string().contains("Unknown operator: >=="), "{err}");
+        assert!(err.to_string().contains("age"), "{err}");
+        assert!(builder.try_build_count_sql().is_err());
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "invalid query: Query execution failed: Unknown operator: ~= (in where clause on column `name`)"
+    )]
+    fn build_sql_panics_on_unknown_operator() {
+        QueryBuilder::new()
+            .table("users")
+            .where_clause("name", "~=", "x")
+            .build_sql();
+    }
+
+    #[test]
+    fn valid_operators_still_build() {
+        let (sql, _) = QueryBuilder::new()
+            .table("users")
+            .where_clause("age", ">=", 18i64)
+            .where_op("name", Operator::Like, "A%")
+            .try_build_sql()
+            .unwrap();
+        assert_eq!(sql, "SELECT * FROM users WHERE age >= $1 AND name LIKE $2");
+    }
+
+    #[test]
+    fn uuid_and_datetime_values_bind_as_placeholders() {
+        let id = uuid::Uuid::new_v4();
+        let now = chrono::Utc::now();
+        let (sql, params) = QueryBuilder::new()
+            .table("posts")
+            .where_eq("id", id)
+            .where_clause("created_at", "<", now)
+            .build_sql();
+        assert_eq!(sql, "SELECT * FROM posts WHERE id = $1 AND created_at < $2");
+        assert!(matches!(params[0], Value::Uuid(u) if u == id));
+        assert!(matches!(params[1], Value::DateTime(dt) if dt == now));
     }
 }

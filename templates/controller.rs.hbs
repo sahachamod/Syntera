@@ -1,49 +1,60 @@
-use syntara_core::prelude::*;
-use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::sync::Arc;
 
+use syntara_core::controller::{created, no_content, ok};
+use syntara_core::prelude::*;
+
+/// Resource controller for {{PascalName}}.
+///
+/// Register all of its routes in `src/routes/api.rs`:
+///
+/// ```ignore
+/// router.resource("{{this.table_name}}", std::sync::Arc::new({{PascalName}}Controller))
+/// ```
 pub struct {{PascalName}}Controller;
 
-impl {{PascalName}}Controller {
-    pub async fn index(_req: Request) -> Result<Response, AppError> {
-        let items = vec![];  // TODO: fetch from service
-        Ok(Response::json(serde_json::json!({
-            "data": items,
-            "meta": { "total": 0 }
-        })))
+#[async_trait]
+impl Controller for {{PascalName}}Controller {
+    /// GET /{{this.table_name}}
+    async fn index(
+        self: Arc<Self>,
+        _state: State<AppState>,
+        _query: Query<HashMap<String, String>>,
+    ) -> Response {
+        // TODO: load records, e.g. `{{PascalName}}::all(&pool).await`
+        ok(Vec::<JsonValue>::new())
     }
 
-    pub async fn show(req: Request) -> Result<Response, AppError> {
-        let id = req.param("id")?;
-        // TODO: fetch by id
-        Ok(Response::json(serde_json::json!({
-            "data": { "id": id }
-        })))
+    /// GET /{{this.table_name}}/:id
+    async fn show(self: Arc<Self>, _state: State<AppState>, Path(id): Path<String>) -> Response {
+        // TODO: load the record by id
+        ok(json!({ "id": id }))
     }
 
-    pub async fn store(req: Request) -> Result<Response, AppError> {
-        let body = req.json::<serde_json::Value>().await?;
+    /// POST /{{this.table_name}}
+    async fn store(
+        self: Arc<Self>,
+        _state: State<AppState>,
+        Json(body): Json<JsonValue>,
+    ) -> Response {
         // TODO: validate and create
-        Ok(Response::created(serde_json::json!({
-            "data": body,
-            "message": "{{PascalName}} created successfully"
-        })))
+        created(body)
     }
 
-    pub async fn update(req: Request) -> Result<Response, AppError> {
-        let id = req.param("id")?;
-        let body = req.json::<serde_json::Value>().await?;
+    /// PUT /{{this.table_name}}/:id
+    async fn update(
+        self: Arc<Self>,
+        _state: State<AppState>,
+        Path(id): Path<String>,
+        Json(body): Json<JsonValue>,
+    ) -> Response {
         // TODO: validate and update
-        Ok(Response::json(serde_json::json!({
-            "data": { "id": id },
-            "message": "{{PascalName}} updated successfully"
-        })))
+        ok(json!({ "id": id, "data": body }))
     }
 
-    pub async fn destroy(req: Request) -> Result<Response, AppError> {
-        let id = req.param("id")?;
-        // TODO: delete by id
-        Ok(Response::json(serde_json::json!({
-            "message": "{{PascalName}} deleted successfully"
-        })))
+    /// DELETE /{{this.table_name}}/:id
+    async fn destroy(self: Arc<Self>, _state: State<AppState>, Path(_id): Path<String>) -> Response {
+        // TODO: delete the record
+        no_content()
     }
 }

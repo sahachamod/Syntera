@@ -74,6 +74,170 @@ function Import-VsDevEnv {
     try { $null = Get-Command link.exe -ErrorAction Stop; return $true } catch { return $false }
 }
 
+# cargo installs binaries into $CARGO_HOME\bin, and rustup-init honours
+# CARGO_HOME too, so use it when it is set instead of assuming ~\.cargo.
+function Resolve-CargoHome {
+    $candidates = @(
+        $env:CARGO_HOME,
+        [Environment]::GetEnvironmentVariable("CARGO_HOME", "User"),
+        [Environment]::GetEnvironmentVariable("CARGO_HOME", "Machine")
+    )
+    foreach ($candidate in $candidates) {
+        if ($candidate) { return $candidate.TrimEnd('\', '/') }
+    }
+    return "$env:USERPROFILE\.cargo"
+}
+
+# Host triple of the active Rust toolchain (x86_64-pc-windows-msvc,
+# x86_64-pc-windows-gnu, ...), or $null when Rust is not installed.
+function Get-RustHost {
+    try {
+        $line = & rustc -vV 2>$null | Where-Object { $_ -like 'host:*' } | Select-Object -First 1
+        if ($line) { return ($line -replace '^host:\s*', '').Trim() }
+    } catch {}
+    return $null
+}
+
+# Visual Studio instances that were registered but never finished installing,
+# for example an install that was interrupted or ran without elevation.
+# vswhere only lists them with -all.
+function Get-IncompleteVsInstances {
+    $vswhere = Find-VsWhere
+    if (-not $vswhere) { return @() }
+    try {
+        $json = (& $vswhere -all -products * -format json 2>$null) -join "`n"
+        if (-not $json.Trim()) { return @() }
+        $instances = ConvertFrom-Json $json
+        return @($instances | Where-Object { -not $_.isComplete })
+    } catch { return @() }
+}
+
+# True when the ;-separated $PathList has $Dir, ignoring case, / vs \,
+# a trailing \ and %VARIABLES%.
+function Test-PathListContains([string]$PathList, [string]$Dir) {
+    if (-not $PathList) { return $false }
+    $normalize = {
+        param($p)
+        [Environment]::ExpandEnvironmentVariables($p.Trim().Trim('"')).Replace('/', '\').TrimEnd('\').ToLowerInvariant()
+    }
+    $target = & $normalize $Dir
+    foreach ($entry in ($PathList -split ';')) {
+        if ($entry.Trim() -and ((& $normalize $entry) -eq $target)) { return $true }
+    }
+    return $false
+}
+
+# Runs syntara.exe --version. Returns $null when it works, otherwise the reason.
+function Test-SyntaraExe([string]$Exe) {
+    if (-not (Test-Path $Exe)) { return "not found at $Exe" }
+    try {
+        $null = & $Exe --version 2>$null
+        if ($LASTEXITCODE -eq 0) { return $null }
+        if ($LASTEXITCODE -eq -1073741515) {
+            # 0xC0000135 STATUS_DLL_NOT_FOUND: VCRUNTIME140.dll is missing.
+            return "it needs the Microsoft Visual C++ Redistributable: https://aka.ms/vs/17/release/vc_redist.x64.exe"
+        }
+        return "exit code $LASTEXITCODE"
+    } catch { return $_.Exception.Message }
+}
+
+# Downloads the latest release's Windows binary into $Dest, checks it against
+# the release's SHA256SUMS.txt and makes sure it starts. Prints why on failure.
+function Install-PrebuiltSyntara([string]$Dest) {
+    $repo = "sahachamod/Syntera"
+    $asset = "syntara-x86_64-pc-windows-msvc.zip"
+    $work = Join-Path $env:TEMP ("syntara-install-" + [guid]::NewGuid().ToString("N"))
+    try {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing -ErrorAction Stop
+        $version = $release.tag_name
+        $names = @($release.assets | ForEach-Object { $_.name })
+        if ($names -notcontains $asset) {
+            WWarn "Release $version has no $asset (its release build may not have finished)."
+            return $false
+        }
+
+        New-Item -ItemType Directory -Path $work -Force | Out-Null
+        $base = "https://github.com/$repo/releases/download/$version"
+        $zip = Join-Path $work $asset
+        WStep "Downloading Syntara $version ($asset)..."
+        Invoke-WebRequest -Uri "$base/$asset" -OutFile $zip -UseBasicParsing -ErrorAction Stop
+
+        if ($names -contains "SHA256SUMS.txt") {
+            $sums = Join-Path $work "SHA256SUMS.txt"
+            Invoke-WebRequest -Uri "$base/SHA256SUMS.txt" -OutFile $sums -UseBasicParsing -ErrorAction Stop
+            $expected = $null
+            foreach ($line in Get-Content $sums) {
+                $parts = $line.Trim() -split '\s+', 2
+                if ($parts.Count -eq 2 -and $parts[1].TrimStart('*') -eq $asset) {
+                    $expected = $parts[0].ToLowerInvariant()
+                }
+            }
+            if (-not $expected) {
+                WErr "SHA256SUMS.txt of $version has no entry for $asset"
+                return $false
+            }
+            $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
+            if ($actual -ne $expected) {
+                WErr "Checksum mismatch for $asset (expected $expected, got $actual)"
+                return $false
+            }
+            WOk "Checksum verified (SHA-256)"
+        } else {
+            WWarn "Release $version publishes no SHA256SUMS.txt; the download is not checksum-verified"
+        }
+
+        $extract = Join-Path $work "extract"
+        Expand-Archive -Path $zip -DestinationPath $extract -Force
+        $exe = Get-ChildItem -Path $extract -Filter "syntara.exe" -Recurse | Select-Object -First 1
+        if (-not $exe) {
+            WErr "$asset does not contain syntara.exe"
+            return $false
+        }
+        if (-not (Test-Path $Dest)) { New-Item -ItemType Directory -Path $Dest -Force | Out-Null }
+        $target = Join-Path $Dest "syntara.exe"
+        Copy-Item $exe.FullName $target -Force
+
+        $problem = Test-SyntaraExe $target
+        if ($problem) {
+            WErr "The downloaded syntara.exe does not run: $problem"
+            Remove-Item $target -Force -ErrorAction SilentlyContinue
+            return $false
+        }
+        WOk "Syntara CLI $version installed (pre-built binary) -> $target"
+        return $true
+    } catch {
+        WWarn "Pre-built download failed: $($_.Exception.Message)"
+        return $false
+    } finally {
+        Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Builds and installs the CLI with cargo, from $RepoRoot when given,
+# otherwise from the GitHub repository.
+function Install-SyntaraFromSource([string]$RepoRoot) {
+    Write-Host ""
+    if ($RepoRoot) {
+        WStep "Building Syntara CLI from this checkout: $RepoRoot"
+        WStep "You will see compilation output below:"
+        Write-Host ""
+        & cargo install --path (Join-Path $RepoRoot "syntara-cli") --force | Out-Host
+    } else {
+        WStep "Building Syntara CLI from source (1-3 minutes)..."
+        WStep "You will see compilation output below:"
+        Write-Host ""
+        & cargo install --git "https://github.com/sahachamod/Syntera.git" syntara-cli --force | Out-Host
+    }
+    $code = $LASTEXITCODE
+    Write-Host ""
+    if ($code -ne 0) {
+        WErr "cargo install failed (exit code $code); see the messages above."
+        return $false
+    }
+    WOk "Syntara CLI installed from source"
+    return $true
+}
+
 Write-Host ""
 Write-Host "  =======================================================" -ForegroundColor Magenta
 Write-Host "     SYNTARA FRAMEWORK INSTALLER                           " -ForegroundColor Magenta
@@ -89,87 +253,107 @@ if (-not $isAdmin) {
     Write-Host ""
 }
 
-$cargobin = "$env:USERPROFILE\.cargo\bin"
+$cargoHome = Resolve-CargoHome
+$cargobin = Join-Path $cargoHome "bin"
+$syntaraExe = Join-Path $cargobin "syntara.exe"
 $syntaraHome = "$env:USERPROFILE\.syntara"
+if (Test-Path $cargobin) { $env:PATH = "$cargobin;$env:PATH" }
 
-# ═══════════════════════════════════════════════════════════════
-#  Step 1 of 7: Visual Studio Build Tools
-# ═══════════════════════════════════════════════════════════════
-Write-Host ""
-Write-Host "  Step 1 of 7: Visual Studio Build Tools" -ForegroundColor White
-Write-Host ""
-
-$hasVS = $false
-$vsw = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-if (Test-Path $vsw) {
-    try {
-        $result = & $vsw -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
-        if ($result) { $hasVS = $true }
-    } catch {}
+# Run from a clone (.\install.ps1) instead of irm | iex: build the CLI from
+# that checkout, so the installed CLI matches the code next to this script.
+$repoRoot = $null
+if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "syntara-cli\Cargo.toml"))) {
+    $repoRoot = $PSScriptRoot
 }
-if (-not $hasVS) {
-    $vsw2 = "${env:ProgramFiles}\Microsoft Visual Studio\Installer\vswhere.exe"
-    if (Test-Path $vsw2) {
-        try {
-            $result = & $vsw2 -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
-            if ($result) { $hasVS = $true }
-        } catch {}
+
+$rustHost = Get-RustHost
+
+# ═══════════════════════════════════════════════════════════════
+#  Step 1 of 7: C++ Build Tools (linker)
+# ═══════════════════════════════════════════════════════════════
+Write-Host ""
+Write-Host "  Step 1 of 7: C++ Build Tools" -ForegroundColor White
+Write-Host ""
+
+$hasLinker = $false
+if ($rustHost -like '*-windows-gnu') {
+    # The GNU toolchain links with the MinGW linker that rustup ships with it
+    # (or a gcc.exe on PATH). It never uses link.exe, so Visual Studio is not needed.
+    WOk "Rust uses the GNU toolchain ($rustHost): Visual Studio Build Tools are not needed"
+    $hasLinker = $true
+    if (Get-Command gcc.exe -ErrorAction SilentlyContinue) {
+        WOk "MinGW gcc found"
+    } else {
+        WWarn "gcc.exe is not on PATH. The Syntara CLI builds without it, but projects whose"
+        WWarn "dependencies compile C code (such as ring, used by sqlx and rustls) need MinGW-w64 gcc on PATH."
     }
-}
-if (-not $hasVS) {
-    try { $null = Get-Command cl.exe -ErrorAction Stop; $hasVS = $true } catch {}
-}
+} else {
+    $hasVS = $null -ne (Find-VcVarsAll)
+    if (-not $hasVS -and (Get-Command cl.exe -ErrorAction SilentlyContinue)) { $hasVS = $true }
 
-if (-not $isAdmin -and -not $hasVS) {
-    WWarn "Auto-installing VS Build Tools requires Administrator privileges."
-    WWarn "Re-run this installer from an elevated PowerShell, or install manually:"
-    WWarn "https://visualstudio.microsoft.com/visual-cpp-build-tools/ (Desktop development with C++)"
-}
+    if (-not $hasVS) {
+        $incomplete = Get-IncompleteVsInstances
+        foreach ($instance in $incomplete) {
+            WWarn "$($instance.displayName) at $($instance.installationPath) never finished installing."
+        }
+        if ($incomplete.Count -gt 0) {
+            WWarn "If the install below fails, open 'Visual Studio Installer' from the Start menu and"
+            WWarn "choose Repair (or Modify -> 'Desktop development with C++') on that instance."
+        }
 
-if (-not $hasVS) {
-    WStep "Installing Visual Studio Build Tools..."
-    WStep "This may take 5-10 minutes. Please wait..."
-    try {
-        $installerUrl = "https://aka.ms/vs/17/release/vs_BuildTools.exe"
-        $installerPath = "$env:TEMP\vs_BuildTools.exe"
-        $vsLogPath = "$env:TEMP\vs_buildtools_install.log"
-        Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
-        # Quote the log path within the array element itself — Start-Process
-        # joins -ArgumentList entries with plain spaces and does not quote
-        # them, so an unquoted path breaks if %TEMP% contains a space (e.g.
-        # a username like "John Doe").
-        $proc = Start-Process -FilePath $installerPath -ArgumentList "--quiet","--wait","--norestart","--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended","--log","`"$vsLogPath`"" -Wait -PassThru
-        $exitCode = $proc.ExitCode
-        Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
+        WStep "Installing Visual Studio Build Tools (Desktop development with C++)..."
+        if (-not $isAdmin) { WStep "Windows will ask for administrator permission (UAC prompt)." }
+        WStep "This may take 5-10 minutes; the Visual Studio Installer window shows progress."
+        try {
+            $installerUrl = "https://aka.ms/vs/17/release/vs_BuildTools.exe"
+            $installerPath = "$env:TEMP\vs_BuildTools.exe"
+            $vsLogPath = "$env:TEMP\vs_buildtools_install.log"
+            Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
+            # Quote the log path within the array element itself — Start-Process
+            # joins -ArgumentList entries with plain spaces and does not quote
+            # them, so an unquoted path breaks if %TEMP% contains a space (e.g.
+            # a username like "John Doe").
+            $vsArgs = @("--passive", "--wait", "--norestart", "--add", "Microsoft.VisualStudio.Workload.VCTools", "--includeRecommended", "--log", "`"$vsLogPath`"")
+            if ($isAdmin) {
+                $proc = Start-Process -FilePath $installerPath -ArgumentList $vsArgs -Wait -PassThru
+            } else {
+                # A non-elevated --quiet install cannot elevate itself and fails, so
+                # ask for elevation through UAC instead.
+                $proc = Start-Process -FilePath $installerPath -ArgumentList $vsArgs -Verb RunAs -Wait -PassThru
+            }
+            $exitCode = $proc.ExitCode
+            Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
 
-        # Re-detect: the --quiet installer can silently no-op without elevation.
-        $hasVS = $null -ne (Find-VcVarsAll)
-        if ($hasVS) {
-            WOk "Visual Studio Build Tools installed"
-            if ($exitCode -eq 3010) { WWarn "A reboot is recommended to finish the install." }
-        } else {
-            WErr "Visual Studio Build Tools install did not complete (exit code $exitCode)."
-            if (Test-Path $vsLogPath) { WWarn "Installer log: $vsLogPath" }
+            $hasVS = $null -ne (Find-VcVarsAll)
+            if ($hasVS) {
+                WOk "Visual Studio Build Tools installed"
+                if ($exitCode -eq 3010) { WWarn "A reboot is recommended to finish the install." }
+            } else {
+                WErr "Visual Studio Build Tools install did not complete (exit code $exitCode)."
+                if (Test-Path $vsLogPath) { WWarn "Installer log: $vsLogPath" }
+                WWarn "Install manually: https://visualstudio.microsoft.com/visual-cpp-build-tools/"
+                WWarn "Select Desktop development with C++ workload, then re-run this installer"
+            }
+        } catch {
+            WWarn "Could not install VS Build Tools: $($_.Exception.Message)"
             WWarn "Install manually: https://visualstudio.microsoft.com/visual-cpp-build-tools/"
             WWarn "Select Desktop development with C++ workload, then re-run this installer"
         }
-    } catch {
-        WWarn "Could not auto-install VS Build Tools: $($_.Exception.Message)"
-        WWarn "Install manually: https://visualstudio.microsoft.com/visual-cpp-build-tools/"
-        WWarn "Select Desktop development with C++ workload, then re-run this installer"
-    }
-} else {
-    WOk "C++ build tools already installed"
-}
-
-$hasLinker = $false
-if ($hasVS) {
-    if (Import-VsDevEnv) {
-        $hasLinker = $true
-        WOk "MSVC linker (link.exe) environment loaded"
     } else {
-        WWarn "Found Visual Studio but could not load the MSVC linker environment."
-        WWarn "If the build below fails with 'link.exe not found', open a 'Developer PowerShell for VS' and re-run this installer there."
+        WOk "C++ build tools already installed"
+    }
+
+    if ($hasVS) {
+        if (Import-VsDevEnv) {
+            $hasLinker = $true
+            WOk "MSVC linker (link.exe) environment loaded"
+        } elseif ((Get-Command cl.exe -ErrorAction SilentlyContinue) -and (Get-Command link.exe -ErrorAction SilentlyContinue)) {
+            $hasLinker = $true
+            WOk "MSVC linker (link.exe) found on PATH"
+        } else {
+            WWarn "Found Visual Studio but could not load the MSVC linker environment."
+            WWarn "If the build below fails with 'link.exe not found', open a 'Developer PowerShell for VS' and re-run this installer there."
+        }
     }
 }
 
@@ -180,13 +364,8 @@ Write-Host ""
 Write-Host "  Step 2 of 7: Rust Toolchain" -ForegroundColor White
 Write-Host ""
 
-if (Test-Path $cargobin) { $env:PATH = "$cargobin;$env:PATH" }
-
-$hasRust = $false
-try { $null = & rustc --version 2>$null; $hasRust = $true } catch {}
-
-if ($hasRust) {
-    try { $rv = (& rustc --version) -replace 'rustc ', ''; WOk "Rust $rv already installed" }
+if ($rustHost) {
+    try { $rv = (& rustc --version) -replace 'rustc ', ''; WOk "Rust $rv already installed ($rustHost)" }
     catch { WOk "Rust already installed" }
 } else {
     WStep "Downloading Rust installer..."
@@ -197,11 +376,12 @@ if ($hasRust) {
         WStep "Installing Rust (this takes 1-2 minutes)..."
         & $rustupPath -y --default-toolchain stable 2>$null
         Remove-Item $rustupPath -Force -ErrorAction SilentlyContinue
-        $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+        $env:PATH = "$cargobin;$env:PATH"
+        $rustHost = Get-RustHost
         try { $rv = (& rustc --version) -replace 'rustc ', ''; WOk "Rust $rv installed" }
         catch { WOk "Rust installed (open new terminal to use)" }
     } catch {
-        WErr "Failed to install Rust"
+        WErr "Failed to install Rust: $($_.Exception.Message)"
         WWarn "Install manually: https://rustup.rs"
     }
 }
@@ -213,66 +393,30 @@ Write-Host ""
 Write-Host "  Step 3 of 7: Syntara CLI" -ForegroundColor White
 Write-Host ""
 
-$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+$env:PATH = "$cargobin;$env:PATH"
+$canBuild = $hasLinker -and $rustHost
 
-$hasSyntara = $false
-try { $null = & syntara --version 2>$null; $hasSyntara = $true } catch {}
-
-if ($hasSyntara) {
-    WOk "Syntara CLI already installed"
+$existing = Get-Command syntara -ErrorAction SilentlyContinue
+if ($existing -and -not $repoRoot) {
+    WOk "Syntara CLI already installed: $($existing.Source)"
 } else {
     $installed = $false
+    if ($repoRoot -and $canBuild) { $installed = Install-SyntaraFromSource $repoRoot }
+    if (-not $installed) { $installed = Install-PrebuiltSyntara $cargobin }
+    if (-not $installed -and -not $repoRoot -and $canBuild) { $installed = Install-SyntaraFromSource $null }
 
-    # Try pre-built binary
-    try {
-        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/sahachamod/Syntera/releases/latest" -ErrorAction Stop
-        if ($release -and $release.tag_name) {
-            $version = $release.tag_name
-            $assetUrl = "https://github.com/sahachamod/Syntera/releases/download/$version/syntara-x86_64-pc-windows-msvc.zip"
-            WStep "Downloading Syntara $version binary..."
-            $zipPath = "$env:TEMP\syntara-dl.zip"
-            $extractPath = "$env:TEMP\syntara-extract"
-            Invoke-WebRequest -Uri $assetUrl -OutFile $zipPath -UseBasicParsing -ErrorAction Stop
-            if (Test-Path $extractPath) { Remove-Item $extractPath -Recurse -Force }
-            Expand-Archive -Path $zipPath -DestinationPath $extractPath -Force
-            if (-not (Test-Path $cargobin)) { New-Item -ItemType Directory -Path $cargobin -Force | Out-Null }
-            Copy-Item "$extractPath\syntara.exe" "$cargobin\syntara.exe" -Force
-            Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
-            Remove-Item $extractPath -Recurse -Force -ErrorAction SilentlyContinue
-            $installed = $true
-            WOk "Syntara CLI $version installed (pre-built binary)"
+    if (-not $installed) {
+        WErr "Syntara CLI was not installed."
+        if (-not $rustHost) {
+            WWarn "Building from source needs Rust: install it from https://rustup.rs and re-run this installer."
+        } elseif (-not $hasLinker) {
+            WWarn "Building from source needs a linker, and none is available. Fix one of these, then re-run:"
+            WWarn "  1. Install Visual Studio Build Tools with 'Desktop development with C++' (needs administrator):"
+            WWarn "     https://visualstudio.microsoft.com/visual-cpp-build-tools/"
+            WWarn "  2. Or switch Rust to the GNU toolchain, which does not use Visual Studio:"
+            WWarn "     rustup default stable-x86_64-pc-windows-gnu"
         }
-    } catch {}
-
-    if (-not $installed -and -not $hasLinker) {
-        WErr "Skipping build from source: no MSVC linker (link.exe) available."
-        WWarn "Fix one of these, then re-run this installer:"
-        WWarn "  1. Install Visual Studio Build Tools (Desktop development with C++), from an elevated PowerShell"
-        WWarn "  2. Or open 'Developer PowerShell for VS' (Start menu) and run this installer from there"
-        WWarn "  3. Or manually run: cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli --force"
-    }
-    elseif (-not $installed) {
-        WStep "Building Syntara CLI from source (1-3 minutes)..."
-        WStep "You will see compilation output below:"
-        Write-Host ""
-
-        # Run cargo install directly — do NOT pipe output, let user see everything
-        & cargo install --git "https://github.com/sahachamod/Syntera.git" syntara-cli --force
-
-        Write-Host ""
-
-        # Verify it actually installed
-        $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-        if (Test-Path "$cargobin\syntara.exe") {
-            WOk "Syntara CLI installed from source"
-        } else {
-            WErr "Syntara CLI build failed - syntara.exe not found"
-            WWarn "Check the error messages above."
-            WWarn "Common fixes:"
-            WWarn "  1. Install Visual Studio Build Tools (Desktop development with C++)"
-            WWarn "  2. Open a NEW PowerShell as Administrator and re-run this installer"
-            WWarn "  3. Or manually run: cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli --force"
-        }
+        WWarn "Or install manually: cargo install --git https://github.com/sahachamod/Syntera.git syntara-cli --force"
     }
 }
 
@@ -299,13 +443,16 @@ foreach ($pair in $vars) {
     WOk "$k = $v"
 }
 
+# Compare entries rather than matching "*\.cargo\bin*": with CARGO_HOME set
+# (e.g. D:\Rust\cargo) that pattern never matches the real bin folder.
 $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-if (-not $userPath) { $userPath = "" }
-if ($userPath -notlike "*\.cargo\bin*") {
-    [Environment]::SetEnvironmentVariable("PATH", "$cargobin;$userPath", "User")
-    WOk "Added $cargobin to permanent PATH"
+$machinePath = [Environment]::GetEnvironmentVariable("PATH", "Machine")
+if ((Test-PathListContains $userPath $cargobin) -or (Test-PathListContains $machinePath $cargobin)) {
+    WOk "$cargobin already in PATH"
 } else {
-    WOk "Cargo bin already in PATH"
+    $newUserPath = if ($userPath) { "$cargobin;$userPath" } else { $cargobin }
+    [Environment]::SetEnvironmentVariable("PATH", $newUserPath, "User")
+    WOk "Added $cargobin to permanent PATH"
 }
 $env:PATH = "$cargobin;$env:PATH"
 
@@ -411,8 +558,9 @@ try {
     if ($v) { WOk "syntara CLI    $v"; $pass++ }
     else { throw "empty" }
 } catch {
-    if (Test-Path "$cargobin\syntara.exe") { WOk "syntara CLI    installed (open new terminal)"; $pass++ }
-    else { WWarn "syntara CLI    not found"; $fail++ }
+    $problem = Test-SyntaraExe $syntaraExe
+    if (-not $problem) { WOk "syntara CLI    installed at $syntaraExe (open new terminal)"; $pass++ }
+    else { WWarn "syntara CLI    not usable: $problem"; $fail++ }
 }
 
 if (Test-Path "$syntaraHome\config.toml") { WOk "config.toml    OK"; $pass++ } else { WWarn "config.toml    missing"; $fail++ }

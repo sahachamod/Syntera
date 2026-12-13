@@ -31,6 +31,10 @@ fn bind_params<'q>(
             DatabaseValue::String(s) => query.bind(s.as_str()),
             DatabaseValue::Bytes(b) => query.bind(b.as_slice()),
             DatabaseValue::Json(j) => query.bind(j.to_string()),
+            // `Schema::uuid`/`uuid_id` create CHAR(36) columns on MySQL, so
+            // bind the hyphenated text form (sqlx would otherwise send 16 bytes).
+            DatabaseValue::Uuid(u) => query.bind(u.to_string()),
+            DatabaseValue::DateTime(dt) => query.bind(*dt),
         };
     }
     query
@@ -82,6 +86,23 @@ fn mysql_row_to_db_row(row: &sqlx::mysql::MySqlRow) -> DatabaseRow {
                     .try_get::<String, _>(ordinal)
                     .ok()
                     .map(DatabaseValue::String),
+                "TIMESTAMP" | "DATETIME" => row
+                    .try_get::<chrono::DateTime<chrono::Utc>, _>(ordinal)
+                    .ok()
+                    .or_else(|| {
+                        row.try_get::<chrono::NaiveDateTime, _>(ordinal)
+                            .ok()
+                            .map(|dt| dt.and_utc())
+                    })
+                    .map(DatabaseValue::DateTime),
+                "DATE" => row
+                    .try_get::<chrono::NaiveDate, _>(ordinal)
+                    .ok()
+                    .map(|d| DatabaseValue::String(d.to_string())),
+                "TIME" => row
+                    .try_get::<chrono::NaiveTime, _>(ordinal)
+                    .ok()
+                    .map(|t| DatabaseValue::String(t.to_string())),
                 // Computed/expression columns may report an unexpected or generic
                 // type name — probe in order instead of assuming text.
                 _ => row

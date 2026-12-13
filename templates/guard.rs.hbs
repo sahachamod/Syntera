@@ -1,28 +1,36 @@
+use axum::body::Body;
+use axum::http::Request;
+use axum::middleware::Next;
 use syntara_core::prelude::*;
-use syntara_core::auth::Guard;
 
-pub struct {{PascalName}}Guard;
+use crate::app::http::middleware::authenticate::Claims;
 
-#[async_trait]
-impl Guard for {{PascalName}}Guard {
-    async fn check(&self, req: &Request) -> Result<bool, AppError> {
-        let token = req
-            .header("Authorization")
-            .and_then(|h| h.strip_prefix("Bearer "));
+/// Authorization guard: lets a request through only if the authenticated user
+/// passes [`authorize`].
+///
+/// It reads the claims stored by the `authenticate` middleware, so apply it
+/// after that one:
+///
+/// ```ignore
+/// router
+///     .layer(axum::middleware::from_fn(crate::app::guards::{{snake_name}}::{{snake_name}}_guard))
+///     .layer(axum::middleware::from_fn(crate::app::http::middleware::authenticate::handle))
+/// ```
+pub async fn {{snake_name}}_guard(request: Request<Body>, next: Next) -> Result<Response, StatusCode> {
+    let claims = request
+        .extensions()
+        .get::<Claims>()
+        .ok_or(StatusCode::UNAUTHORIZED)?;
 
-        match token {
-            Some(token) => {
-                // TODO: validate token
-                Ok(!token.is_empty())
-            }
-            None => Ok(false),
-        }
+    if !authorize(claims) {
+        return Err(StatusCode::FORBIDDEN);
     }
 
-    fn unauthorized_response(&self) -> Response {
-        Response::unauthorized(serde_json::json!({
-            "error": "Unauthorized",
-            "message": "Valid authentication credentials are required"
-        }))
-    }
+    Ok(next.run(request).await)
+}
+
+/// The rule this guard enforces.
+fn authorize(claims: &Claims) -> bool {
+    // TODO: replace with this guard's rule, e.g. look up `claims.sub` and check a role
+    !claims.sub.is_empty()
 }

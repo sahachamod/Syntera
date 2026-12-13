@@ -144,7 +144,9 @@ impl SyntaraRouter {
 
     pub fn resource(mut self, name: &str, controller: Arc<dyn Controller>) -> Self {
         let base = self.full_path(&format!("/{name}"));
-        let item = format!("{base}/{{id}}");
+        // axum 0.7 path parameters are `:name`; `{name}` is axum 0.8 syntax and
+        // would be matched as a literal segment here.
+        let item = format!("{base}/:id");
 
         let c = controller.clone();
         self.router = self
@@ -216,5 +218,154 @@ impl SyntaraRouter {
 impl Default for SyntaraRouter {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::AppConfig;
+    use crate::config::Config;
+    use axum::body::Body;
+    use axum::extract::{Path, Query, State};
+    use axum::http::{Request, StatusCode};
+    use axum::response::{IntoResponse, Response};
+    use axum::Json;
+    use std::collections::HashMap;
+    use tower::ServiceExt;
+
+    struct Users;
+
+    #[async_trait::async_trait]
+    impl Controller for Users {
+        async fn index(
+            self: Arc<Self>,
+            _state: State<AppState>,
+            _query: Query<HashMap<String, String>>,
+        ) -> Response {
+            "index".into_response()
+        }
+
+        async fn show(
+            self: Arc<Self>,
+            _state: State<AppState>,
+            Path(id): Path<String>,
+        ) -> Response {
+            format!("show {id}").into_response()
+        }
+
+        async fn create(self: Arc<Self>, _state: State<AppState>) -> Response {
+            "create form".into_response()
+        }
+
+        async fn update(
+            self: Arc<Self>,
+            _state: State<AppState>,
+            Path(id): Path<String>,
+            _body: Json<serde_json::Value>,
+        ) -> Response {
+            format!("update {id}").into_response()
+        }
+
+        async fn destroy(
+            self: Arc<Self>,
+            _state: State<AppState>,
+            Path(id): Path<String>,
+        ) -> Response {
+            format!("destroy {id}").into_response()
+        }
+    }
+
+    fn state() -> AppState {
+        // A directory with no config files: every source is optional.
+        let dir = std::env::temp_dir().join("syntara-router-tests-no-config");
+        AppState {
+            config: Config::load(&dir).unwrap(),
+            app_config: Arc::new(AppConfig::default()),
+        }
+    }
+
+    async fn call(router: SyntaraRouter, method: &str, uri: &str) -> (StatusCode, String) {
+        let app = router.into_axum_router().with_state(state());
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("content-type", "application/json")
+            .body(Body::from("{}"))
+            .unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        let status = response.status();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, String::from_utf8(body.to_vec()).unwrap())
+    }
+
+    fn users() -> SyntaraRouter {
+        SyntaraRouter::new().resource("users", Arc::new(Users))
+    }
+
+    #[tokio::test]
+    async fn resource_item_routes_match_an_id_segment() {
+        assert_eq!(
+            call(users(), "GET", "/users/5").await,
+            (StatusCode::OK, "show 5".into())
+        );
+        assert_eq!(
+            call(users(), "PUT", "/users/5").await,
+            (StatusCode::OK, "update 5".into())
+        );
+        assert_eq!(
+            call(users(), "DELETE", "/users/5").await,
+            (StatusCode::OK, "destroy 5".into())
+        );
+    }
+
+    #[tokio::test]
+    async fn resource_collection_routes_and_create_form_still_match() {
+        assert_eq!(
+            call(users(), "GET", "/users").await,
+            (StatusCode::OK, "index".into())
+        );
+        // The static `create` segment wins over the `:id` parameter.
+        assert_eq!(
+            call(users(), "GET", "/users/create").await,
+            (StatusCode::OK, "create form".into())
+        );
+        // `store` keeps its default body, but the route exists.
+        assert_eq!(
+            call(users(), "POST", "/users").await.0,
+            StatusCode::NOT_IMPLEMENTED
+        );
+    }
+
+    #[tokio::test]
+    async fn resource_inside_a_group_uses_the_group_prefix() {
+        let router = SyntaraRouter::new().group("/api", |r| r.resource("users", Arc::new(Users)));
+        assert_eq!(
+            call(router, "GET", "/api/users/42").await,
+            (StatusCode::OK, "show 42".into())
+        );
+    }
+
+    #[test]
+    fn list_routes_reports_axum_path_syntax() {
+        let router = users();
+        let paths: Vec<_> = router
+            .list_routes()
+            .iter()
+            .map(|r| format!("{} {}", r.method, r.path))
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                "GET /users",
+                "GET /users/create",
+                "POST /users",
+                "GET /users/:id",
+                "PUT /users/:id",
+                "DELETE /users/:id",
+            ]
+        );
     }
 }

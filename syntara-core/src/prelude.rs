@@ -22,3 +22,7 @@ pub use axum::Router;
 
 pub use serde::{Deserialize, Serialize};
 pub use serde_json::{json, Value as JsonValue};
+
+/// For implementing the framework's async traits (`Controller`, `Job`,
+/// `EventListener`, `WebSocketHandler`) without a direct `async-trait` dependency.
+pub use async_trait::async_trait;

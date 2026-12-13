@@ -1,20 +1,19 @@
 use syntara_orm::prelude::*;
-use syntara_orm::seeder::Seeder;
 
 pub struct {{PascalName}}Seeder;
 
 #[async_trait]
 impl Seeder for {{PascalName}}Seeder {
-    async fn run(&self, db: &DatabaseConnection) -> Result<(), SeederError> {
+    fn name(&self) -> &str {
+        "{{snake_name}}_seeder"
+    }
+
+    async fn run(&self, pool: &ConnectionPool) -> OrmResult<()> {
         tracing::info!("Seeding {{this.table_name}}...");
 
-        // TODO: insert seed data
-        // db.execute(
-        //     Query::insert()
-        //         .into("{{this.table_name}}")
-        //         .columns(["id", "created_at", "updated_at"])
-        //         .values([uuid::Uuid::new_v4().into(), chrono::Utc::now().into(), chrono::Utc::now().into()])
-        // ).await?;
+        // TODO: insert seed data, e.g. with a model:
+        // {{PascalName}}::create(pool, serde_json::json!({ "name": "Example" })).await?;
+        let _ = pool;
 
         tracing::info!("{{PascalName}} seeding complete");
         Ok(())

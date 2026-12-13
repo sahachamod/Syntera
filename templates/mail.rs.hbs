@@ -1,20 +1,30 @@
-use syntara_core::mail::{Mailable, MailEnvelope};
+use syntara_core::mail::{BuiltMail, Mailer};
+use syntara_core::prelude::*;
 
+/// {{PascalName}} email. Send it with:
+///
+/// ```ignore
+/// let mailer = syntara_core::mail::Mailer::new(&config.mail())?;
+/// {{PascalName}}Mail::new("user@example.com", json!({ /* ... */ })).send(&mailer).await?;
+/// ```
 pub struct {{PascalName}}Mail {
     pub to: String,
-    pub data: serde_json::Value,
+    pub data: JsonValue,
 }
 
-impl Mailable for {{PascalName}}Mail {
-    fn envelope(&self) -> MailEnvelope {
-        MailEnvelope {
-            to: vec![self.to.clone()],
-            subject: "{{PascalName}} Notification".to_string(),
-            ..Default::default()
+impl {{PascalName}}Mail {
+    pub fn new(to: impl Into<String>, data: JsonValue) -> Self {
+        Self {
+            to: to.into(),
+            data,
         }
     }
 
-    fn body(&self) -> String {
+    pub fn subject(&self) -> String {
+        "{{PascalName}} Notification".to_string()
+    }
+
+    pub fn html(&self) -> String {
         // TODO: use a template engine for rich HTML emails
         format!(
             r#"<!DOCTYPE html>
@@ -30,10 +40,25 @@ impl Mailable for {{PascalName}}Mail {
         )
     }
 
-    fn text(&self) -> String {
+    pub fn text(&self) -> String {
         format!(
             "{{PascalName}} Notification\n\n{}",
             serde_json::to_string_pretty(&self.data).unwrap_or_default()
         )
+    }
+
+    /// Builds the message using the mailer's default sender.
+    pub fn build(&self, mailer: &Mailer) -> Result<BuiltMail, SyntaraError> {
+        mailer
+            .compose()
+            .to(&self.to)?
+            .subject(self.subject())
+            .body_text(self.text())
+            .body_html(self.html())
+            .build()
+    }
+
+    pub async fn send(&self, mailer: &Mailer) -> Result<(), SyntaraError> {
+        mailer.send(self.build(mailer)?).await
     }
 }

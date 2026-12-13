@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use validator::Validate;
 
+/// Body for creating a {{PascalName}}. Accept it in a handler as
+/// `syntara_core::request::ValidatedJson<Create{{PascalName}}Dto>` to get a 422
+/// response with per-field errors when validation fails.
 #[derive(Debug, Deserialize, Validate)]
 pub struct Create{{PascalName}}Dto {
     // TODO: add fields with validation
