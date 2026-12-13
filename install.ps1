@@ -8,6 +8,14 @@
 
 $ErrorActionPreference = "Continue"
 
+# Stock Windows PowerShell 5.1 may not default to TLS 1.2, which GitHub,
+# raw.githubusercontent.com and static.rust-lang.org all require. Without
+# this, every Invoke-WebRequest/Invoke-RestMethod call below can fail with
+# "Could not create SSL/TLS secure channel" on older or default setups.
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+} catch {}
+
 function Gen-HexKey { param([int]$bytes = 32)
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     $buf = New-Object byte[] $bytes
@@ -126,7 +134,11 @@ if (-not $hasVS) {
         $installerPath = "$env:TEMP\vs_BuildTools.exe"
         $vsLogPath = "$env:TEMP\vs_buildtools_install.log"
         Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing -ErrorAction Stop
-        $proc = Start-Process -FilePath $installerPath -ArgumentList "--quiet","--wait","--norestart","--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended","--log","$vsLogPath" -Wait -PassThru
+        # Quote the log path within the array element itself — Start-Process
+        # joins -ArgumentList entries with plain spaces and does not quote
+        # them, so an unquoted path breaks if %TEMP% contains a space (e.g.
+        # a username like "John Doe").
+        $proc = Start-Process -FilePath $installerPath -ArgumentList "--quiet","--wait","--norestart","--add","Microsoft.VisualStudio.Workload.VCTools","--includeRecommended","--log","`"$vsLogPath`"" -Wait -PassThru
         $exitCode = $proc.ExitCode
         Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
 

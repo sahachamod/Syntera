@@ -393,10 +393,10 @@ KEYEOF
     chmod 600 "$SYNTARA_DIR/keys.toml"
     ok "Security keys     → ~/.syntara/keys.toml (chmod 600)"
 
-    ok "APP_KEY           = ${APP_KEY:0:12}...$(printf '%s' "$APP_KEY" | tail -c 4)"
-    ok "JWT_SECRET        = ${JWT_SECRET:0:12}...$(printf '%s' "$JWT_SECRET" | tail -c 4)"
-    ok "SESSION_SECRET    = ${SESSION_SECRET:0:12}...$(printf '%s' "$SESSION_SECRET" | tail -c 4)"
-    ok "CSRF_SECRET       = ${CSRF_SECRET:0:12}...$(printf '%s' "$CSRF_SECRET" | tail -c 4)"
+    ok "APP_KEY           = $(printf '%s' "$APP_KEY" | cut -c1-12)...$(printf '%s' "$APP_KEY" | tail -c 4)"
+    ok "JWT_SECRET        = $(printf '%s' "$JWT_SECRET" | cut -c1-12)...$(printf '%s' "$JWT_SECRET" | tail -c 4)"
+    ok "SESSION_SECRET    = $(printf '%s' "$SESSION_SECRET" | cut -c1-12)...$(printf '%s' "$SESSION_SECRET" | tail -c 4)"
+    ok "CSRF_SECRET       = $(printf '%s' "$CSRF_SECRET" | cut -c1-12)...$(printf '%s' "$CSRF_SECRET" | tail -c 4)"
 }
 
 # ═══════════════════════════════════════════════════════════════
