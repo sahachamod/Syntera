@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use sqlx::{Column, Row, SqlitePool, TypeInfo};
+use sqlx::{Column, Row, SqlitePool, TypeInfo, ValueRef};
 
 use super::{DatabaseDriver, DatabaseRow, DatabaseValue, QueryResult};
 use crate::{OrmError, OrmResult};
@@ -41,33 +41,67 @@ fn sqlite_row_to_db_row(row: &sqlx::sqlite::SqliteRow) -> DatabaseRow {
     let mut values = Vec::with_capacity(columns.len());
 
     for col in row.columns() {
-        let type_name = col.type_info().name();
-        let val = match type_name {
-            "BOOLEAN" => row
-                .try_get::<bool, _>(col.ordinal())
-                .ok()
-                .map(DatabaseValue::Bool)
-                .unwrap_or(DatabaseValue::Null),
-            "INTEGER" => row
-                .try_get::<i64, _>(col.ordinal())
-                .ok()
-                .map(DatabaseValue::Int)
-                .unwrap_or(DatabaseValue::Null),
-            "REAL" => row
-                .try_get::<f64, _>(col.ordinal())
-                .ok()
-                .map(DatabaseValue::Float)
-                .unwrap_or(DatabaseValue::Null),
-            "BLOB" => row
-                .try_get::<Vec<u8>, _>(col.ordinal())
-                .ok()
-                .map(DatabaseValue::Bytes)
-                .unwrap_or(DatabaseValue::Null),
-            _ => row
-                .try_get::<String, _>(col.ordinal())
-                .ok()
-                .map(DatabaseValue::String)
-                .unwrap_or(DatabaseValue::Null),
+        let ordinal = col.ordinal();
+
+        // SQLite is dynamically typed per-value, and `try_get::<String, _>` on a
+        // NULL column does not error here — it decodes as `""`. Checking the raw
+        // value's nullness first avoids misreading NULL as an empty string.
+        let is_null = row
+            .try_get_raw(ordinal)
+            .map(|raw| raw.is_null())
+            .unwrap_or(false);
+
+        let val = if is_null {
+            DatabaseValue::Null
+        } else {
+            let type_name = col.type_info().name();
+            match type_name {
+                "BOOLEAN" => row
+                    .try_get::<bool, _>(ordinal)
+                    .ok()
+                    .map(DatabaseValue::Bool),
+                "INTEGER" => row.try_get::<i64, _>(ordinal).ok().map(DatabaseValue::Int),
+                "REAL" => row
+                    .try_get::<f64, _>(ordinal)
+                    .ok()
+                    .map(DatabaseValue::Float),
+                "BLOB" => row
+                    .try_get::<Vec<u8>, _>(ordinal)
+                    .ok()
+                    .map(DatabaseValue::Bytes),
+                "TEXT" => row
+                    .try_get::<String, _>(ordinal)
+                    .ok()
+                    .map(DatabaseValue::String),
+                // Expressions (e.g. `COUNT(*)`) report no declared type ("NULL"),
+                // and custom column types (e.g. "DATETIME", "TIMESTAMP") aren't in
+                // the list above — probe in order instead of assuming a type.
+                _ => row
+                    .try_get::<i64, _>(ordinal)
+                    .ok()
+                    .map(DatabaseValue::Int)
+                    .or_else(|| {
+                        row.try_get::<f64, _>(ordinal)
+                            .ok()
+                            .map(DatabaseValue::Float)
+                    })
+                    .or_else(|| {
+                        row.try_get::<bool, _>(ordinal)
+                            .ok()
+                            .map(DatabaseValue::Bool)
+                    })
+                    .or_else(|| {
+                        row.try_get::<String, _>(ordinal)
+                            .ok()
+                            .map(DatabaseValue::String)
+                    })
+                    .or_else(|| {
+                        row.try_get::<Vec<u8>, _>(ordinal)
+                            .ok()
+                            .map(DatabaseValue::Bytes)
+                    }),
+            }
+            .unwrap_or(DatabaseValue::Null)
         };
         values.push(val);
     }
@@ -85,22 +119,24 @@ impl DatabaseDriver for SqliteDriver {
             .map_err(|e| OrmError::QueryFailed(e.to_string()))?;
         Ok(QueryResult {
             rows_affected: result.rows_affected(),
+            last_insert_id: Some(result.last_insert_rowid()),
         })
     }
 
     async fn fetch_one(&self, query: &str, params: &[DatabaseValue]) -> OrmResult<DatabaseRow> {
         let q = bind_params(sqlx::query(query), params);
-        let row = q
-            .fetch_one(&self.pool)
-            .await
-            .map_err(|e| match e {
-                sqlx::Error::RowNotFound => OrmError::NotFound,
-                other => OrmError::QueryFailed(other.to_string()),
-            })?;
+        let row = q.fetch_one(&self.pool).await.map_err(|e| match e {
+            sqlx::Error::RowNotFound => OrmError::NotFound,
+            other => OrmError::QueryFailed(other.to_string()),
+        })?;
         Ok(sqlite_row_to_db_row(&row))
     }
 
-    async fn fetch_all(&self, query: &str, params: &[DatabaseValue]) -> OrmResult<Vec<DatabaseRow>> {
+    async fn fetch_all(
+        &self,
+        query: &str,
+        params: &[DatabaseValue],
+    ) -> OrmResult<Vec<DatabaseRow>> {
         let q = bind_params(sqlx::query(query), params);
         let rows = q
             .fetch_all(&self.pool)

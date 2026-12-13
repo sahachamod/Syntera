@@ -1,3 +1,12 @@
+//! Multi-database ORM for Syntara: a SQL-aware [`query::QueryBuilder`], schema DSL
+//! ([`schema::TableBuilder`] / [`schema::Schema`]), a [`migration::MigrationRunner`],
+//! a [`model::Model`] trait for defining records, and connection pooling across
+//! PostgreSQL, MySQL, SQLite, MongoDB and Redis via [`connection::ConnectionPool`].
+//!
+//! [`model::Model`]'s default CRUD methods execute real SQL against Postgres,
+//! MySQL or SQLite connections; see the trait's own docs for details and for
+//! the (currently unsupported) MongoDB/Redis case.
+
 pub mod connection;
 pub mod drivers;
 pub mod migration;
@@ -16,6 +25,8 @@ pub use seeder::{Factory, Seeder, SeederRunner};
 
 use serde::{Deserialize, Serialize};
 
+/// One of the database backends the ORM can connect to, as determined by a
+/// connection URL's scheme (see [`DatabaseType::from_url`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DatabaseType {
     Postgres,
@@ -26,6 +37,9 @@ pub enum DatabaseType {
 }
 
 impl DatabaseType {
+    /// Infers the database type from a connection URL's scheme, e.g.
+    /// `postgres://`, `mysql://`, `sqlite:`, `mongodb://`, `redis://` (and their
+    /// common aliases). Returns [`OrmError::UnsupportedDatabase`] for any other scheme.
     pub fn from_url(url: &str) -> Result<Self, OrmError> {
         if url.starts_with("postgres://") || url.starts_with("postgresql://") {
             Ok(Self::Postgres)
@@ -107,3 +121,67 @@ pub enum OrmError {
 }
 
 pub type OrmResult<T> = Result<T, OrmError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_url_recognizes_every_supported_scheme() {
+        assert_eq!(
+            DatabaseType::from_url("postgres://u@h/db").unwrap(),
+            DatabaseType::Postgres
+        );
+        assert_eq!(
+            DatabaseType::from_url("postgresql://u@h/db").unwrap(),
+            DatabaseType::Postgres
+        );
+        assert_eq!(
+            DatabaseType::from_url("mysql://u@h/db").unwrap(),
+            DatabaseType::MySQL
+        );
+        assert_eq!(
+            DatabaseType::from_url("mariadb://u@h/db").unwrap(),
+            DatabaseType::MySQL
+        );
+        assert_eq!(
+            DatabaseType::from_url("sqlite://db.sqlite").unwrap(),
+            DatabaseType::SQLite
+        );
+        assert_eq!(
+            DatabaseType::from_url("sqlite::memory:").unwrap(),
+            DatabaseType::SQLite
+        );
+        assert_eq!(
+            DatabaseType::from_url("mongodb://h/db").unwrap(),
+            DatabaseType::MongoDB
+        );
+        assert_eq!(
+            DatabaseType::from_url("mongodb+srv://h/db").unwrap(),
+            DatabaseType::MongoDB
+        );
+        assert_eq!(
+            DatabaseType::from_url("redis://h:6379").unwrap(),
+            DatabaseType::Redis
+        );
+        assert_eq!(
+            DatabaseType::from_url("rediss://h:6379").unwrap(),
+            DatabaseType::Redis
+        );
+    }
+
+    #[test]
+    fn from_url_rejects_unknown_scheme() {
+        let err = DatabaseType::from_url("oracle://h/db").unwrap_err();
+        assert!(matches!(err, OrmError::UnsupportedDatabase(_)));
+    }
+
+    #[test]
+    fn display_matches_human_readable_names() {
+        assert_eq!(DatabaseType::Postgres.to_string(), "PostgreSQL");
+        assert_eq!(DatabaseType::MySQL.to_string(), "MySQL");
+        assert_eq!(DatabaseType::SQLite.to_string(), "SQLite");
+        assert_eq!(DatabaseType::MongoDB.to_string(), "MongoDB");
+        assert_eq!(DatabaseType::Redis.to_string(), "Redis");
+    }
+}

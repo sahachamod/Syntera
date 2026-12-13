@@ -2,8 +2,92 @@ use async_trait::async_trait;
 use serde_json::Value as JsonValue;
 
 use crate::connection::ConnectionPool;
+use crate::drivers::mysql::MySqlDriver;
+use crate::drivers::postgres::PostgresDriver;
+use crate::drivers::sqlite::SqliteDriver;
+use crate::drivers::{DatabaseDriver, DatabaseRow, DatabaseValue, QueryResult};
 use crate::query::{QueryBuilder, Value};
 use crate::{OrmError, OrmResult};
+
+fn to_database_value(value: &Value) -> DatabaseValue {
+    match value {
+        Value::Null => DatabaseValue::Null,
+        Value::Bool(b) => DatabaseValue::Bool(*b),
+        Value::Int(i) => DatabaseValue::Int(*i),
+        Value::Float(f) => DatabaseValue::Float(*f),
+        Value::String(s) => DatabaseValue::String(s.clone()),
+        Value::Bytes(b) => DatabaseValue::Bytes(b.clone()),
+        Value::Json(j) => DatabaseValue::Json(j.clone()),
+    }
+}
+
+fn unsupported_backend() -> OrmError {
+    OrmError::DriverError("Model operations are only supported for SQL databases".into())
+}
+
+async fn execute_sql(pool: &ConnectionPool, sql: &str, params: &[Value]) -> OrmResult<QueryResult> {
+    let params: Vec<DatabaseValue> = params.iter().map(to_database_value).collect();
+    match pool {
+        ConnectionPool::Postgres(p) => PostgresDriver::new(p.clone()).execute(sql, &params).await,
+        ConnectionPool::MySQL(p) => MySqlDriver::new(p.clone()).execute(sql, &params).await,
+        ConnectionPool::SQLite(p) => SqliteDriver::new(p.clone()).execute(sql, &params).await,
+        _ => Err(unsupported_backend()),
+    }
+}
+
+async fn fetch_one_row(
+    pool: &ConnectionPool,
+    sql: &str,
+    params: &[Value],
+) -> OrmResult<DatabaseRow> {
+    let params: Vec<DatabaseValue> = params.iter().map(to_database_value).collect();
+    match pool {
+        ConnectionPool::Postgres(p) => PostgresDriver::new(p.clone()).fetch_one(sql, &params).await,
+        ConnectionPool::MySQL(p) => MySqlDriver::new(p.clone()).fetch_one(sql, &params).await,
+        ConnectionPool::SQLite(p) => SqliteDriver::new(p.clone()).fetch_one(sql, &params).await,
+        _ => Err(unsupported_backend()),
+    }
+}
+
+async fn fetch_optional_row(
+    pool: &ConnectionPool,
+    sql: &str,
+    params: &[Value],
+) -> OrmResult<Option<DatabaseRow>> {
+    let params: Vec<DatabaseValue> = params.iter().map(to_database_value).collect();
+    match pool {
+        ConnectionPool::Postgres(p) => {
+            PostgresDriver::new(p.clone())
+                .fetch_optional(sql, &params)
+                .await
+        }
+        ConnectionPool::MySQL(p) => {
+            MySqlDriver::new(p.clone())
+                .fetch_optional(sql, &params)
+                .await
+        }
+        ConnectionPool::SQLite(p) => {
+            SqliteDriver::new(p.clone())
+                .fetch_optional(sql, &params)
+                .await
+        }
+        _ => Err(unsupported_backend()),
+    }
+}
+
+async fn fetch_all_rows(
+    pool: &ConnectionPool,
+    sql: &str,
+    params: &[Value],
+) -> OrmResult<Vec<DatabaseRow>> {
+    let params: Vec<DatabaseValue> = params.iter().map(to_database_value).collect();
+    match pool {
+        ConnectionPool::Postgres(p) => PostgresDriver::new(p.clone()).fetch_all(sql, &params).await,
+        ConnectionPool::MySQL(p) => MySqlDriver::new(p.clone()).fetch_all(sql, &params).await,
+        ConnectionPool::SQLite(p) => SqliteDriver::new(p.clone()).fetch_all(sql, &params).await,
+        _ => Err(unsupported_backend()),
+    }
+}
 
 #[derive(Debug, Clone)]
 pub enum Relation {
@@ -30,6 +114,19 @@ pub enum Relation {
     },
 }
 
+/// Defines an ORM record type: its table, primary key, mass-assignable fields,
+/// and JSON (de)serialization.
+///
+/// The default method bodies (`find`, `all`, `create`, `update_record`,
+/// `delete_record`, `count`) build SQL via [`QueryBuilder`] and execute it
+/// against the given connection. They support Postgres, MySQL and SQLite;
+/// calling them with a `ConnectionPool::Mongo` or `ConnectionPool::Redis` pool
+/// returns [`OrmError::DriverError`], since those backends don't speak SQL.
+///
+/// `create`/`update_record` return the row as actually persisted: on Postgres
+/// via `RETURNING *`, and on MySQL/SQLite by re-reading the row after the
+/// write (using the driver's last-insert-id for `create`), so server-side
+/// defaults and generated columns are reflected in the returned value.
 #[async_trait]
 pub trait Model: Send + Sync + Sized {
     fn table_name() -> &'static str;
@@ -54,25 +151,32 @@ pub trait Model: Send + Sync + Sized {
         QueryBuilder::new().table(Self::table_name())
     }
 
-    async fn find(_pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<Self> {
-        let _ = Self::query()
+    async fn find(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<Self> {
+        let (sql, params) = Self::query()
+            .for_database(pool.db_type())
             .where_eq(Self::primary_key(), id.into())
             .limit(1)
             .build_sql();
 
-        Err(OrmError::NotFound)
+        match fetch_optional_row(pool, &sql, &params).await? {
+            Some(row) => Self::from_json(row.to_json()),
+            None => Err(OrmError::NotFound),
+        }
     }
 
     async fn find_or_fail(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<Self> {
         Self::find(pool, id).await
     }
 
-    async fn all(_pool: &ConnectionPool) -> OrmResult<Vec<Self>> {
-        let _ = Self::query().build_sql();
-        Ok(Vec::new())
+    async fn all(pool: &ConnectionPool) -> OrmResult<Vec<Self>> {
+        let (sql, params) = Self::query().for_database(pool.db_type()).build_sql();
+        let rows = fetch_all_rows(pool, &sql, &params).await?;
+        rows.into_iter()
+            .map(|row| Self::from_json(row.to_json()))
+            .collect()
     }
 
-    async fn create(_pool: &ConnectionPool, data: JsonValue) -> OrmResult<Self> {
+    async fn create(pool: &ConnectionPool, data: JsonValue) -> OrmResult<Self> {
         let obj = data
             .as_object()
             .ok_or_else(|| OrmError::ValidationError("Expected JSON object".into()))?;
@@ -92,16 +196,33 @@ pub trait Model: Send + Sync + Sized {
             insert_data.push(("updated_at".to_string(), Value::String(now)));
         }
 
-        let _ = Self::query().insert(insert_data).build_sql();
+        let (sql, params) = Self::query()
+            .for_database(pool.db_type())
+            .insert(insert_data)
+            .build_sql();
 
-        Self::from_json(data)
+        match pool {
+            ConnectionPool::Postgres(_) => {
+                let row = fetch_one_row(pool, &sql, &params).await?;
+                Self::from_json(row.to_json())
+            }
+            ConnectionPool::MySQL(_) | ConnectionPool::SQLite(_) => {
+                let result = execute_sql(pool, &sql, &params).await?;
+                match result.last_insert_id {
+                    Some(id) => Self::find(pool, id).await,
+                    None => Self::from_json(data),
+                }
+            }
+            _ => Err(unsupported_backend()),
+        }
     }
 
     async fn update_record(
-        _pool: &ConnectionPool,
+        pool: &ConnectionPool,
         id: impl Into<Value> + Send,
         data: JsonValue,
     ) -> OrmResult<Self> {
+        let id = id.into();
         let obj = data
             .as_object()
             .ok_or_else(|| OrmError::ValidationError("Expected JSON object".into()))?;
@@ -120,25 +241,44 @@ pub trait Model: Send + Sync + Sized {
             update_data.push(("updated_at".to_string(), Value::String(now)));
         }
 
-        let _ = Self::query()
-            .where_eq(Self::primary_key(), id.into())
+        let (sql, params) = Self::query()
+            .for_database(pool.db_type())
+            .where_eq(Self::primary_key(), id.clone())
             .update(update_data)
             .build_sql();
 
-        Self::from_json(data)
+        match pool {
+            ConnectionPool::Postgres(_) => {
+                let row = fetch_one_row(pool, &sql, &params).await?;
+                Self::from_json(row.to_json())
+            }
+            ConnectionPool::MySQL(_) | ConnectionPool::SQLite(_) => {
+                execute_sql(pool, &sql, &params).await?;
+                Self::find(pool, id).await
+            }
+            _ => Err(unsupported_backend()),
+        }
     }
 
-    async fn delete_record(_pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
-        let _ = Self::query()
+    async fn delete_record(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
+        let (sql, params) = Self::query()
+            .for_database(pool.db_type())
             .where_eq(Self::primary_key(), id.into())
             .delete()
             .build_sql();
-        Ok(())
+
+        let result = execute_sql(pool, &sql, &params).await?;
+        if result.rows_affected == 0 {
+            Err(OrmError::NotFound)
+        } else {
+            Ok(())
+        }
     }
 
-    async fn count(_pool: &ConnectionPool) -> OrmResult<u64> {
-        let _ = Self::query().build_count_sql();
-        Ok(0)
+    async fn count(pool: &ConnectionPool) -> OrmResult<u64> {
+        let (sql, params) = Self::query().for_database(pool.db_type()).build_count_sql();
+        let row = fetch_one_row(pool, &sql, &params).await?;
+        Ok(row.get_i64("count").unwrap_or(0) as u64)
     }
 
     async fn exists(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<bool> {
@@ -171,23 +311,27 @@ pub trait SoftDelete: Model {
         "deleted_at"
     }
 
-    async fn soft_delete(_pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
+    async fn soft_delete(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
         let now = chrono::Utc::now().to_rfc3339();
-        let _ = Self::query()
+        let (sql, params) = Self::query()
+            .for_database(pool.db_type())
             .where_eq(Self::primary_key(), id.into())
             .update(vec![(
                 Self::deleted_at_column().to_string(),
                 Value::String(now),
             )])
             .build_sql();
+        execute_sql(pool, &sql, &params).await?;
         Ok(())
     }
 
-    async fn restore(_pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
-        let _ = Self::query()
+    async fn restore(pool: &ConnectionPool, id: impl Into<Value> + Send) -> OrmResult<()> {
+        let (sql, params) = Self::query()
+            .for_database(pool.db_type())
             .where_eq(Self::primary_key(), id.into())
             .update(vec![(Self::deleted_at_column().to_string(), Value::Null)])
             .build_sql();
+        execute_sql(pool, &sql, &params).await?;
         Ok(())
     }
 

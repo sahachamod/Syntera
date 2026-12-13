@@ -80,11 +80,9 @@ impl DatabaseValue {
             Self::Null => JsonValue::Null,
             Self::Bool(b) => JsonValue::Bool(*b),
             Self::Int(i) => JsonValue::Number((*i).into()),
-            Self::Float(f) => {
-                serde_json::Number::from_f64(*f)
-                    .map(JsonValue::Number)
-                    .unwrap_or(JsonValue::Null)
-            }
+            Self::Float(f) => serde_json::Number::from_f64(*f)
+                .map(JsonValue::Number)
+                .unwrap_or(JsonValue::Null),
             Self::String(s) => JsonValue::String(s.clone()),
             Self::Bytes(b) => JsonValue::String(base64::Engine::encode(
                 &base64::engine::general_purpose::STANDARD,
@@ -102,14 +100,23 @@ impl DatabaseValue {
 #[derive(Debug)]
 pub struct QueryResult {
     pub rows_affected: u64,
+    /// The auto-generated primary key of the last inserted row, for drivers
+    /// that support it (MySQL, SQLite). `None` for Postgres, which instead
+    /// exposes inserted rows via `RETURNING *` on the query itself.
+    pub last_insert_id: Option<i64>,
 }
 
 #[async_trait]
 pub trait DatabaseDriver: Send + Sync {
     async fn execute(&self, query: &str, params: &[DatabaseValue]) -> OrmResult<QueryResult>;
     async fn fetch_one(&self, query: &str, params: &[DatabaseValue]) -> OrmResult<DatabaseRow>;
-    async fn fetch_all(&self, query: &str, params: &[DatabaseValue]) -> OrmResult<Vec<DatabaseRow>>;
-    async fn fetch_optional(&self, query: &str, params: &[DatabaseValue]) -> OrmResult<Option<DatabaseRow>>;
+    async fn fetch_all(&self, query: &str, params: &[DatabaseValue])
+        -> OrmResult<Vec<DatabaseRow>>;
+    async fn fetch_optional(
+        &self,
+        query: &str,
+        params: &[DatabaseValue],
+    ) -> OrmResult<Option<DatabaseRow>>;
 }
 
 #[async_trait]
@@ -119,5 +126,9 @@ pub trait TransactionHandle: Send + Sync {
     async fn rollback(&mut self) -> OrmResult<()>;
     async fn execute(&mut self, query: &str, params: &[DatabaseValue]) -> OrmResult<QueryResult>;
     async fn fetch_one(&mut self, query: &str, params: &[DatabaseValue]) -> OrmResult<DatabaseRow>;
-    async fn fetch_all(&mut self, query: &str, params: &[DatabaseValue]) -> OrmResult<Vec<DatabaseRow>>;
+    async fn fetch_all(
+        &mut self,
+        query: &str,
+        params: &[DatabaseValue],
+    ) -> OrmResult<Vec<DatabaseRow>>;
 }
