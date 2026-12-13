@@ -1,23 +1,15 @@
-use syntara_core::events::{Event, Listener};
+use syntara_core::prelude::*;
 
+// Register with: dispatcher.register("{{#if event_name}}{{event_name}}{{else}}{{snake_name}}{{/if}}", Arc::new({{PascalName}}Listener)).await;
 pub struct {{PascalName}}Listener;
 
 #[async_trait]
-impl Listener for {{PascalName}}Listener {
-    fn event(&self) -> &str {
-        {{#if event_name}}
-        "{{event_name}}"
-        {{else}}
-        "{{snake_name}}"
-        {{/if}}
-    }
-
-    async fn handle(&self, event: &dyn Event) -> Result<(), Box<dyn std::error::Error>> {
+impl EventListener for {{PascalName}}Listener {
+    async fn handle(&self, event: &dyn Event) {
         tracing::info!("{{PascalName}}Listener handling event: {}", event.name());
 
         let payload = event.payload();
         // TODO: process event
-
-        Ok(())
+        let _ = payload;
     }
 }

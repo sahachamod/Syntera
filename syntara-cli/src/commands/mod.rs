@@ -140,8 +140,19 @@ pub fn to_kebab_case(s: &str) -> String {
 }
 
 pub fn to_plural(s: &str) -> String {
-    if s.ends_with('s') {
+    if s.ends_with("ss")
+        || s.ends_with('x')
+        || s.ends_with('z')
+        || s.ends_with("ch")
+        || s.ends_with("sh")
+    {
         format!("{}es", s)
+    } else if s.ends_with('s') {
+        // Already looks plural ("posts", "users") — leave it alone rather than
+        // risk "postses". This misses truly-singular words that end in "s"
+        // ("bus"), but those are rare for resource/table names and getting an
+        // already-plural name wrong is the far more common failure.
+        s.to_string()
     } else if let Some(stripped) = s.strip_suffix('y') {
         format!("{}ies", stripped)
     } else {

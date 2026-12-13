@@ -1,51 +1,51 @@
-use syntara_core::testing::*;
+// This file lives under tests/, so it's a separate integration-test crate —
+// `crate::` here would mean this test binary, not your project. Reference
+// the project by name instead.
+use {{crate_name}}::app::models::{{snake_name}}::{{PascalName}};
+use syntara_core::prelude::*;
 
-#[tokio::test]
-async fn test_{{snake_name}}_index() {
-    let app = TestApp::new().await;
-    let response = app.get("/api/v1/{{snake_name}}").send().await;
+/// A fresh in-memory sqlite database with the "{{this.table_name}}" table —
+/// independent of your real migrations, so these tests don't touch the
+/// project's actual database.
+async fn test_db() -> ConnectionPool {
+    let config = OrmDatabaseConfig::new("sqlite::memory:").expect("valid test db url");
+    let pool = connect(&config).await.expect("connect to in-memory sqlite");
 
-    assert_eq!(response.status(), 200);
-    let body: serde_json::Value = response.json().await;
-    assert!(body["data"].is_array());
+    let mut schema = Schema::new(pool.clone());
+    schema.create_table("{{this.table_name}}", |table| {
+        table.id();
+        table.timestamps();
+        // TODO: add the same columns as your migration.
+    });
+    schema.execute().await.expect("create test schema");
+
+    pool
 }
 
 #[tokio::test]
-async fn test_{{snake_name}}_show() {
-    let app = TestApp::new().await;
-    let response = app.get("/api/v1/{{snake_name}}/1").send().await;
+async fn {{snake_name}}_create_and_find_roundtrip() {
+    let db = test_db().await;
 
-    assert_eq!(response.status(), 200);
+    let created = {{PascalName}}::create(&db, serde_json::json!({}))
+        .await
+        .expect("create");
+    let found = {{PascalName}}::find(&db, created.id.unwrap())
+        .await
+        .expect("find");
+
+    assert_eq!(created.id, found.id);
 }
 
 #[tokio::test]
-async fn test_{{snake_name}}_store() {
-    let app = TestApp::new().await;
-    let response = app
-        .post("/api/v1/{{snake_name}}")
-        .json(serde_json::json!({}))
-        .send()
-        .await;
+async fn {{snake_name}}_delete_removes_the_record() {
+    let db = test_db().await;
 
-    assert_eq!(response.status(), 201);
-}
+    let created = {{PascalName}}::create(&db, serde_json::json!({}))
+        .await
+        .expect("create");
+    {{PascalName}}::delete_record(&db, created.id.unwrap())
+        .await
+        .expect("delete");
 
-#[tokio::test]
-async fn test_{{snake_name}}_update() {
-    let app = TestApp::new().await;
-    let response = app
-        .put("/api/v1/{{snake_name}}/1")
-        .json(serde_json::json!({}))
-        .send()
-        .await;
-
-    assert_eq!(response.status(), 200);
-}
-
-#[tokio::test]
-async fn test_{{snake_name}}_destroy() {
-    let app = TestApp::new().await;
-    let response = app.delete("/api/v1/{{snake_name}}/1").send().await;
-
-    assert_eq!(response.status(), 200);
+    assert!({{PascalName}}::find(&db, created.id.unwrap()).await.is_err());
 }

@@ -1,4 +1,4 @@
-use syntara_core::jobs::{Job, JobContext, JobError};
+use syntara_core::prelude::*;
 
 pub struct {{PascalName}}Job {
     pub data: serde_json::Value,
@@ -18,20 +18,16 @@ impl Job for {{PascalName}}Job {
         3
     }
 
-    fn timeout_seconds(&self) -> u64 {
-        300
-    }
-
-    async fn handle(&self, ctx: &JobContext) -> Result<(), JobError> {
+    async fn handle(&self) -> Result<(), SyntaraError> {
         tracing::info!("Processing {{PascalName}}Job");
 
-        // TODO: implement job logic
+        // TODO: implement job logic, using self.data.
 
         tracing::info!("{{PascalName}}Job completed");
         Ok(())
     }
 
-    async fn failed(&self, error: &JobError) {
+    async fn failed(&self, error: &SyntaraError) {
         tracing::error!("{{PascalName}}Job failed: {}", error);
     }
 }

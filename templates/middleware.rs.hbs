@@ -1,17 +1,17 @@
-use syntara_core::prelude::*;
-use syntara_core::middleware::Middleware;
+use axum::body::Body;
+use axum::http::Request;
+use axum::middleware::Next;
+use axum::response::Response;
 
-pub struct {{PascalName}}Middleware;
+// Wire this into a route with:
+//   .route_layer(axum::middleware::from_fn({{snake_name}}_middleware))
 
-#[async_trait]
-impl Middleware for {{PascalName}}Middleware {
-    async fn handle(&self, req: Request, next: Next<'_>) -> Result<Response, AppError> {
-        // Before request
-        tracing::debug!("{{PascalName}}Middleware: processing request");
+pub async fn {{snake_name}}_middleware(request: Request<Body>, next: Next) -> Response {
+    tracing::debug!("{{PascalName}}Middleware: processing request");
 
-        let response = next.run(req).await?;
+    let response = next.run(request).await;
 
-        // After request
-        Ok(response)
-    }
+    // TODO: inspect/modify the response before returning it.
+
+    response
 }

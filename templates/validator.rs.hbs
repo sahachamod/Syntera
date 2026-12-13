@@ -1,32 +1,19 @@
-use syntara_core::validation::{Validator, ValidationError, ValidationResult};
+use syntara_core::prelude::*;
 
 pub struct {{PascalName}}Validator;
 
 impl {{PascalName}}Validator {
-    pub fn validate_create(data: &serde_json::Value) -> ValidationResult {
-        let mut errors = Vec::new();
-
-        // TODO: add validation rules
-        // if data.get("name").and_then(|v| v.as_str()).map_or(true, |s| s.is_empty()) {
-        //     errors.push(ValidationError::new("name", "Name is required"));
-        // }
-
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors)
-        }
+    pub fn validate_create(data: &serde_json::Value) -> Result<(), SyntaraError> {
+        // TODO: add rules, e.g.:
+        // let name = data.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        // validate().required("name", name).validate()
+        let _ = data;
+        validate().validate()
     }
 
-    pub fn validate_update(data: &serde_json::Value) -> ValidationResult {
-        let mut errors = Vec::new();
-
-        // TODO: add validation rules for update (fields are optional)
-
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors)
-        }
+    pub fn validate_update(data: &serde_json::Value) -> Result<(), SyntaraError> {
+        // TODO: add rules for update (fields are optional).
+        let _ = data;
+        validate().validate()
     }
 }

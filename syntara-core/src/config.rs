@@ -121,6 +121,10 @@ pub struct DatabaseConfig {
     pub host: String,
     pub port: u16,
     pub database: String,
+    /// The file path for embedded drivers (sqlite, ...), where `database` is
+    /// just a logical name rather than where the data actually lives. Falls
+    /// back to `database` when unset.
+    pub path: Option<String>,
     pub username: String,
     pub password: String,
     pub max_connections: u32,
@@ -137,6 +141,7 @@ impl Default for DatabaseConfig {
             host: "127.0.0.1".into(),
             port: 5432,
             database: "syntara_app".into(),
+            path: None,
             username: "syntara".into(),
             password: String::new(),
             max_connections: 10,
@@ -157,7 +162,10 @@ impl DatabaseConfig {
         let scheme = match self.driver.as_str() {
             "postgres" | "postgresql" => "postgres",
             "mysql" | "mariadb" => "mysql",
-            "sqlite" => return Some(format!("sqlite://{}", self.database)),
+            "sqlite" => {
+                let path = self.path.as_deref().unwrap_or(&self.database);
+                return Some(format!("sqlite://{path}"));
+            }
             // Redis URLs use a numeric db index as the path (e.g. `/0`), not a
             // database name, so `self.database` doesn't belong here.
             "redis" => {
@@ -350,6 +358,14 @@ mod tests {
         let mut config = db("sqlite");
         config.database = "app.db".into();
         assert_eq!(config.connection_url().unwrap(), "sqlite://app.db");
+    }
+
+    #[test]
+    fn connection_url_for_sqlite_prefers_path_over_database() {
+        let mut config = db("sqlite");
+        config.database = "app".into();
+        config.path = Some("database/app.db".into());
+        assert_eq!(config.connection_url().unwrap(), "sqlite://database/app.db");
     }
 
     #[test]

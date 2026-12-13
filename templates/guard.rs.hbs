@@ -1,28 +1,19 @@
+use axum::body::Body;
+use axum::http::Request;
+use axum::middleware::Next;
+use axum::response::Response;
 use syntara_core::prelude::*;
-use syntara_core::auth::Guard;
 
-pub struct {{PascalName}}Guard;
+// A custom guard. For role/permission checks against the authenticated user,
+// prefer `syntara_core::auth::guard::{RoleGuard, PermissionGuard}` instead of
+// writing your own — this is for logic those don't cover (e.g. resource
+// ownership). Wire it into a route with:
+//   .route_layer(axum::middleware::from_fn({{snake_name}}_guard))
 
-#[async_trait]
-impl Guard for {{PascalName}}Guard {
-    async fn check(&self, req: &Request) -> Result<bool, AppError> {
-        let token = req
-            .header("Authorization")
-            .and_then(|h| h.strip_prefix("Bearer "));
+pub async fn {{snake_name}}_guard(request: Request<Body>, next: Next) -> Result<Response, SyntaraError> {
+    // TODO: inspect `request` (headers, extensions set by an earlier auth
+    // middleware, path params, ...) and return an error to reject it.
+    let _ = &request;
 
-        match token {
-            Some(token) => {
-                // TODO: validate token
-                Ok(!token.is_empty())
-            }
-            None => Ok(false),
-        }
-    }
-
-    fn unauthorized_response(&self) -> Response {
-        Response::unauthorized(serde_json::json!({
-            "error": "Unauthorized",
-            "message": "Valid authentication credentials are required"
-        }))
-    }
+    Ok(next.run(request).await)
 }

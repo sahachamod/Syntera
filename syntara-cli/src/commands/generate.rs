@@ -3,7 +3,7 @@ use std::path::Path;
 
 use console::style;
 
-use super::{ensure_syntara_project, to_pascal_case, to_snake_case};
+use super::{ensure_syntara_project, to_pascal_case, to_snake_case, to_table_name};
 use crate::templates::{ComponentData, TemplateEngine};
 use crate::GenerateComponent;
 
@@ -36,6 +36,32 @@ fn read_db_driver() -> String {
     } else {
         v
     }
+}
+
+/// The project's own package name, read from `Cargo.toml` — integration
+/// tests under `tests/` need it to refer back into the crate they're testing
+/// (`crate::` there means the test binary itself, not the project).
+fn read_crate_name() -> String {
+    let content = fs::read_to_string("Cargo.toml").unwrap_or_default();
+    let mut in_package = false;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed == "[package]" {
+            in_package = true;
+            continue;
+        }
+        if trimmed.starts_with('[') {
+            in_package = false;
+        }
+        if in_package && trimmed.starts_with("name") {
+            if let Some(val) = trimmed.split('=').nth(1) {
+                // Cargo accepts hyphens in a package name but a `use` path needs
+                // the identifier form, where rustc treats them as underscores.
+                return val.trim().trim_matches('"').replace('-', "_");
+            }
+        }
+    }
+    String::new()
 }
 
 pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
@@ -127,7 +153,7 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
             generate_file(&engine, "seed", &name, "database/seeders", None)?;
         }
         GenerateComponent::Test { name } => {
-            generate_file(&engine, "test", &name, "tests/unit", None)?;
+            generate_file(&engine, "test", &name, "tests", None)?;
         }
         GenerateComponent::Resource { name, api } => {
             generate_resource(&engine, &name, api)?;
@@ -228,7 +254,7 @@ fn generate_file(
     dir: &str,
     api: Option<bool>,
 ) -> anyhow::Result<()> {
-    let mut data = ComponentData::new(name);
+    let mut data = ComponentData::new(name).with_crate_name(read_crate_name());
     if let Some(api_flag) = api {
         data = data.with_api(api_flag);
     }
@@ -251,9 +277,13 @@ fn generate_migration(engine: &TemplateEngine, name: &str) -> anyhow::Result<()>
         s.strip_suffix("_table")
             .or_else(|| s.strip_suffix("_tables"))
     }) {
-        // The subject is already plural by convention ("create_posts_table" →
-        // "posts") — snake_case only, don't re-pluralize it.
-        data.table_name = subject.to_string();
+        // `to_table_name` pluralizes, but is idempotent on an already-plural
+        // subject ("posts" stays "posts"), so this is correct whether the
+        // migration name came from a singular resource name ("create_post_table",
+        // from `generate resource post`) or a human-written plural one
+        // ("create_posts_table") — and it matches what ComponentData::new(name)
+        // computed for the model this migration's table belongs to.
+        data.table_name = to_table_name(subject);
     }
     let content = engine.render("migration", &data)?;
 
@@ -286,7 +316,7 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
     let migration_name = format!("create_{}_table", to_snake_case(name));
     generate_migration(engine, &migration_name)?;
 
-    generate_file(engine, "test", name, "tests/unit", None)?;
+    generate_file(engine, "test", name, "tests", None)?;
 
     println!(
         "\n  {} Resource {} generated successfully!\n",
@@ -314,7 +344,7 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
         "    - Migration:   migrations/.._{}.sql",
         to_snake_case(&migration_name)
     );
-    println!("    - Test:        tests/unit/{}.rs", to_snake_case(name));
+    println!("    - Test:        tests/{}.rs", to_snake_case(name));
     println!();
     println!("    {}  Next steps:", style("→").cyan());
     println!("    1. Add routes in src/routes/api.rs");

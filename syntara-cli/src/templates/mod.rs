@@ -74,6 +74,7 @@ pub struct ComponentData {
     pub api_only: bool,
     pub css_framework: String,
     pub db_driver: String,
+    pub crate_name: String,
 }
 
 impl ComponentData {
@@ -90,6 +91,7 @@ impl ComponentData {
             api_only: false,
             css_framework: String::new(),
             db_driver: String::new(),
+            crate_name: String::new(),
         }
     }
 
@@ -110,6 +112,11 @@ impl ComponentData {
 
     pub fn with_db(mut self, db: String) -> Self {
         self.db_driver = db;
+        self
+    }
+
+    pub fn with_crate_name(mut self, crate_name: String) -> Self {
+        self.crate_name = crate_name;
         self
     }
 }

@@ -1,49 +1,45 @@
+// Expects a `{{PascalName}}` model at `src/app/models/{{snake_name}}.rs` — generated
+// for you by `syntara generate resource {{snake_name}}`. If you ran
+// `syntara generate controller` on its own, create that model first (or edit
+// the import below to point at an existing one) and register it with
+// `pub mod {{snake_name}};` in `src/app/models/mod.rs`.
 use syntara_core::prelude::*;
-use serde::{Deserialize, Serialize};
+use crate::app::models::{{snake_name}}::{{PascalName}};
 
-pub struct {{PascalName}}Controller;
+pub async fn index(State(state): State<AppState>) -> Result<Response, SyntaraError> {
+    let items = {{PascalName}}::all(state.db()?).await?;
+    Ok(ok(items))
+}
 
-impl {{PascalName}}Controller {
-    pub async fn index(_req: Request) -> Result<Response, AppError> {
-        let items = vec![];  // TODO: fetch from service
-        Ok(Response::json(serde_json::json!({
-            "data": items,
-            "meta": { "total": 0 }
-        })))
-    }
+pub async fn show(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Response, SyntaraError> {
+    let item = {{PascalName}}::find(state.db()?, id).await?;
+    Ok(ok(item))
+}
 
-    pub async fn show(req: Request) -> Result<Response, AppError> {
-        let id = req.param("id")?;
-        // TODO: fetch by id
-        Ok(Response::json(serde_json::json!({
-            "data": { "id": id }
-        })))
-    }
+pub async fn store(
+    State(state): State<AppState>,
+    Json(body): Json<JsonValue>,
+) -> Result<Response, SyntaraError> {
+    let item = {{PascalName}}::create(state.db()?, body).await?;
+    Ok(created(item))
+}
 
-    pub async fn store(req: Request) -> Result<Response, AppError> {
-        let body = req.json::<serde_json::Value>().await?;
-        // TODO: validate and create
-        Ok(Response::created(serde_json::json!({
-            "data": body,
-            "message": "{{PascalName}} created successfully"
-        })))
-    }
+pub async fn update(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<JsonValue>,
+) -> Result<Response, SyntaraError> {
+    let item = {{PascalName}}::update_record(state.db()?, id, body).await?;
+    Ok(ok(item))
+}
 
-    pub async fn update(req: Request) -> Result<Response, AppError> {
-        let id = req.param("id")?;
-        let body = req.json::<serde_json::Value>().await?;
-        // TODO: validate and update
-        Ok(Response::json(serde_json::json!({
-            "data": { "id": id },
-            "message": "{{PascalName}} updated successfully"
-        })))
-    }
-
-    pub async fn destroy(req: Request) -> Result<Response, AppError> {
-        let id = req.param("id")?;
-        // TODO: delete by id
-        Ok(Response::json(serde_json::json!({
-            "message": "{{PascalName}} deleted successfully"
-        })))
-    }
+pub async fn destroy(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Response, SyntaraError> {
+    {{PascalName}}::delete_record(state.db()?, id).await?;
+    Ok(no_content())
 }
