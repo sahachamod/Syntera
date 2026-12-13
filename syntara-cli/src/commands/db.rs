@@ -305,7 +305,7 @@ async fn refresh() -> anyhow::Result<()> {
         migrated.len()
     );
 
-    Ok(())
+    seed(None).await
 }
 
 /// Seeders are real Rust code living in the project (`src/database/seeders/`,
