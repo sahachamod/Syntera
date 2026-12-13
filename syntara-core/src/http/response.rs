@@ -4,32 +4,9 @@ use axum::Json;
 use serde::Serialize;
 use std::str::FromStr;
 
-#[derive(Debug, Serialize)]
-pub struct ApiResponse<T: Serialize> {
-    pub success: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub data: Option<T>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Meta>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Meta {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub page: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub per_page: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub total: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub total_pages: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub has_next: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub has_prev: Option<bool>,
-}
+// `ApiResponse`/`ResponseBuilder` live in `crate::controller` (the ones the
+// prelude re-exports and every generated handler uses) — this module only
+// adds what that one doesn't have: pagination and redirects.
 
 #[derive(Debug, Serialize)]
 pub struct PaginatedResponse<T: Serialize> {
@@ -90,12 +67,12 @@ enum ResponseBody {
 }
 
 impl SyntaraResponse {
-    pub fn ok() -> ResponseBuilder {
-        ResponseBuilder::new().status(StatusCode::OK)
+    pub fn ok() -> SyntaraResponseBuilder {
+        SyntaraResponseBuilder::new().status(StatusCode::OK)
     }
 
-    pub fn created() -> ResponseBuilder {
-        ResponseBuilder::new().status(StatusCode::CREATED)
+    pub fn created() -> SyntaraResponseBuilder {
+        SyntaraResponseBuilder::new().status(StatusCode::CREATED)
     }
 
     pub fn no_content() -> Self {
@@ -154,12 +131,12 @@ fn apply_headers(resp: &mut Response, headers: &[(String, String)]) {
     }
 }
 
-pub struct ResponseBuilder {
+pub struct SyntaraResponseBuilder {
     status: StatusCode,
     headers: Vec<(String, String)>,
 }
 
-impl ResponseBuilder {
+impl SyntaraResponseBuilder {
     pub fn new() -> Self {
         Self {
             status: StatusCode::OK,
@@ -202,7 +179,7 @@ impl ResponseBuilder {
     }
 }
 
-impl Default for ResponseBuilder {
+impl Default for SyntaraResponseBuilder {
     fn default() -> Self {
         Self::new()
     }

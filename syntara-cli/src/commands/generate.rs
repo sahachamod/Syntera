@@ -158,6 +158,13 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
                 to_snake_case(&name)
             );
         }
+        GenerateComponent::Factory { name } => {
+            generate_file(&engine, "factory", &name, "src/database/factories", None)?;
+            println!(
+                "  Register it in src/database/factories/mod.rs: add `pub mod {};`.",
+                to_snake_case(&name)
+            );
+        }
         GenerateComponent::Test { name } => {
             generate_file(&engine, "test", &name, "tests", None)?;
         }

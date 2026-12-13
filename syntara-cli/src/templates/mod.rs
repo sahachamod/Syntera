@@ -318,6 +318,10 @@ impl<'a> TemplateEngine<'a> {
             "project/src/database/seeders/mod.rs",
             include_str!("../../../templates/project/src/database/seeders/mod.rs.hbs"),
         )?;
+        hbs.register_template_string(
+            "project/src/database/factories/mod.rs",
+            include_str!("../../../templates/project/src/database/factories/mod.rs.hbs"),
+        )?;
 
         // ── Resources ──
         hbs.register_template_string(
@@ -408,6 +412,7 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_template_string("service", include_str!("../../../templates/service.rs.hbs"))?;
         hbs.register_template_string("guard", include_str!("../../../templates/guard.rs.hbs"))?;
         hbs.register_template_string("seed", include_str!("../../../templates/seed.rs.hbs"))?;
+        hbs.register_template_string("factory", include_str!("../../../templates/factory.rs.hbs"))?;
         hbs.register_template_string("test", include_str!("../../../templates/test.rs.hbs"))?;
         hbs.register_template_string("dto", include_str!("../../../templates/dto.rs.hbs"))?;
         hbs.register_template_string(
@@ -753,6 +758,10 @@ impl<'a> TemplateEngine<'a> {
             (
                 "project/src/database/seeders/mod.rs",
                 "src/database/seeders/mod.rs",
+            ),
+            (
+                "project/src/database/factories/mod.rs",
+                "src/database/factories/mod.rs",
             ),
         ]
     }

@@ -27,20 +27,6 @@ struct ModelArgs {
 }
 
 #[derive(Debug, FromMeta)]
-#[allow(dead_code)]
-struct RouteArgs {
-    path: String,
-    #[darling(default)]
-    method: Option<String>,
-}
-
-#[derive(Debug, FromMeta)]
-struct MiddlewareArgs {
-    #[darling(default)]
-    priority: Option<i32>,
-}
-
-#[derive(Debug, FromMeta)]
 struct GuardArgs {
     #[darling(default)]
     role: Option<String>,
@@ -105,6 +91,30 @@ pub fn controller(args: TokenStream, input: TokenStream) -> TokenStream {
     TokenStream::from(expanded)
 }
 
+/// Named-field identifiers of a struct, skipping the columns `Model`/`SoftDelete`
+/// already manage themselves (`id`, `created_at`, `updated_at`, `deleted_at`).
+fn fillable_field_names(input: &DeriveInput) -> Vec<String> {
+    const MANAGED: &[&str] = &["id", "created_at", "updated_at", "deleted_at"];
+    match &input.data {
+        syn::Data::Struct(data) => match &data.fields {
+            syn::Fields::Named(fields) => fields
+                .named
+                .iter()
+                .filter_map(|f| f.ident.as_ref().map(|i| i.to_string()))
+                .filter(|name| !MANAGED.contains(&name.as_str()))
+                .collect(),
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+/// Implements `syntara_orm::Model` (and, with `soft_deletes = true`,
+/// `syntara_orm::SoftDelete`) for a struct, so it doesn't need to be written
+/// by hand the way `syntara generate model` writes it. The struct must
+/// `#[derive(serde::Serialize, serde::Deserialize)]` itself (not added here,
+/// so it composes with other derives); `from_json`/`to_json` go through
+/// serde, so every field needs to round-trip through it.
 #[proc_macro_attribute]
 pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     let metas = match parse_attr_args(args) {
@@ -126,9 +136,15 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     let pk = args.primary_key.unwrap_or_else(|| "id".to_string());
     let timestamps = args.timestamps.unwrap_or(true);
     let soft_deletes = args.soft_deletes.unwrap_or(false);
+    let fillable = fillable_field_names(&input);
+
+    let soft_delete_impl = soft_deletes.then(|| {
+        quote! {
+            impl syntara_orm::SoftDelete for #name {}
+        }
+    });
 
     let expanded = quote! {
-        #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
         #input
 
         impl syntara_orm::Model for #name {
@@ -140,104 +156,40 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
                 #pk
             }
 
+            fn fillable() -> &'static [&'static str] {
+                &[#(#fillable),*]
+            }
+
             fn timestamps() -> bool {
                 #timestamps
             }
 
-            fn soft_deletes() -> bool {
-                #soft_deletes
+            fn from_json(data: serde_json::Value) -> syntara_orm::OrmResult<Self> {
+                serde_json::from_value(data)
+                    .map_err(|e| syntara_orm::OrmError::SerializationError(e.to_string()))
+            }
+
+            fn to_json(&self) -> syntara_orm::OrmResult<serde_json::Value> {
+                serde_json::to_value(self)
+                    .map_err(|e| syntara_orm::OrmError::SerializationError(e.to_string()))
             }
         }
+
+        #soft_delete_impl
     };
 
     TokenStream::from(expanded)
 }
 
-#[proc_macro_attribute]
-pub fn get(args: TokenStream, input: TokenStream) -> TokenStream {
-    route_macro("GET", args, input)
-}
-
-#[proc_macro_attribute]
-pub fn post(args: TokenStream, input: TokenStream) -> TokenStream {
-    route_macro("POST", args, input)
-}
-
-#[proc_macro_attribute]
-pub fn put(args: TokenStream, input: TokenStream) -> TokenStream {
-    route_macro("PUT", args, input)
-}
-
-#[proc_macro_attribute]
-pub fn patch(args: TokenStream, input: TokenStream) -> TokenStream {
-    route_macro("PATCH", args, input)
-}
-
-#[proc_macro_attribute]
-pub fn delete(args: TokenStream, input: TokenStream) -> TokenStream {
-    route_macro("DELETE", args, input)
-}
-
-fn route_macro(method: &str, args: TokenStream, input: TokenStream) -> TokenStream {
-    let metas = match parse_attr_args(args) {
-        Ok(v) => v,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
-    };
-    let nested = nested_meta_from_meta(&metas);
-    let input = parse_macro_input!(input as ItemFn);
-
-    let path = match RouteArgs::from_list(&nested) {
-        Ok(v) => v.path,
-        Err(e) => return TokenStream::from(e.write_errors()),
-    };
-
-    let fn_name = &input.sig.ident;
-    let fn_vis = &input.vis;
-    let fn_block = &input.block;
-    let fn_inputs = &input.sig.inputs;
-    let fn_output = &input.sig.output;
-    let fn_asyncness = &input.sig.asyncness;
-
-    let expanded = quote! {
-        #fn_vis #fn_asyncness fn #fn_name(#fn_inputs) #fn_output #fn_block
-    };
-
-    let _ = method;
-    let _ = path;
-
-    TokenStream::from(expanded)
-}
-
-#[proc_macro_attribute]
-pub fn middleware(args: TokenStream, input: TokenStream) -> TokenStream {
-    let metas = match parse_attr_args(args) {
-        Ok(v) => v,
-        Err(e) => return TokenStream::from(e.to_compile_error()),
-    };
-    let nested = nested_meta_from_meta(&metas);
-    let input = parse_macro_input!(input as DeriveInput);
-
-    let args = match MiddlewareArgs::from_list(&nested) {
-        Ok(v) => v,
-        Err(e) => return TokenStream::from(e.write_errors()),
-    };
-
-    let name = &input.ident;
-    let priority = args.priority.unwrap_or(100);
-
-    let expanded = quote! {
-        #input
-
-        impl #name {
-            pub fn priority() -> i32 {
-                #priority
-            }
-        }
-    };
-
-    TokenStream::from(expanded)
-}
-
+/// Generates a real axum middleware function — `async fn NAME(request:
+/// Request<Body>, next: Next) -> Result<Response, SyntaraError>` — that
+/// checks the authenticated user (set in request extensions by an earlier
+/// `syntara_core::auth::guard::auth_guard` layer) against the given role or
+/// permission, via the real `RoleGuard`/`PermissionGuard`. Replaces the
+/// annotated item entirely — it only needs to supply the function name;
+/// give it an empty body (`#[guard(role = "admin")] async fn admin_only()
+/// {}`) and wire it in with
+/// `.route_layer(axum::middleware::from_fn(admin_only))`.
 #[proc_macro_attribute]
 pub fn guard(args: TokenStream, input: TokenStream) -> TokenStream {
     let metas = match parse_attr_args(args) {
@@ -254,40 +206,41 @@ pub fn guard(args: TokenStream, input: TokenStream) -> TokenStream {
 
     let fn_name = &input.sig.ident;
     let fn_vis = &input.vis;
-    let fn_block = &input.block;
-    let fn_inputs = &input.sig.inputs;
-    let fn_output = &input.sig.output;
-    let fn_asyncness = &input.sig.asyncness;
 
-    let role_check = if let Some(role) = &args.role {
-        quote! {
-            if !user.has_role(#role) {
-                return Err(syntara_core::error::SyntaraError::Forbidden(
-                    format!("Required role: {}", #role)
-                ));
-            }
+    let check = match (&args.role, &args.permission) {
+        (Some(role), None) => quote! {
+            syntara_core::auth::guard::RoleGuard::any(vec![#role.to_string()])
+                .check(request, next)
+                .await
+        },
+        (None, Some(perm)) => quote! {
+            syntara_core::auth::guard::PermissionGuard::any(vec![#perm.to_string()])
+                .check(request, next)
+                .await
+        },
+        (Some(_), Some(_)) => {
+            return TokenStream::from(
+                syn::Error::new_spanned(fn_name, "#[guard] takes `role` or `permission`, not both")
+                    .to_compile_error(),
+            )
         }
-    } else {
-        quote! {}
-    };
-
-    let permission_check = if let Some(perm) = &args.permission {
-        quote! {
-            if !user.has_permission(#perm) {
-                return Err(syntara_core::error::SyntaraError::Forbidden(
-                    format!("Required permission: {}", #perm)
-                ));
-            }
+        (None, None) => {
+            return TokenStream::from(
+                syn::Error::new_spanned(
+                    fn_name,
+                    "#[guard] needs `role = \"...\"` or `permission = \"...\"`",
+                )
+                .to_compile_error(),
+            )
         }
-    } else {
-        quote! {}
     };
 
     let expanded = quote! {
-        #fn_vis #fn_asyncness fn #fn_name(#fn_inputs) #fn_output {
-            #role_check
-            #permission_check
-            #fn_block
+        #fn_vis async fn #fn_name(
+            request: axum::http::Request<axum::body::Body>,
+            next: axum::middleware::Next,
+        ) -> Result<axum::response::Response, syntara_core::error::SyntaraError> {
+            #check
         }
     };
 
@@ -314,6 +267,8 @@ pub fn derive_dto(input: TokenStream) -> TokenStream {
     TokenStream::from(expanded)
 }
 
+/// Implements `syntara_core::events::Event`. The struct must itself
+/// `#[derive(serde::Serialize)]`, since `payload()` goes through it.
 #[proc_macro_derive(Event, attributes(event))]
 pub fn derive_event(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -321,7 +276,7 @@ pub fn derive_event(input: TokenStream) -> TokenStream {
     let event_name = to_snake_case(&name.to_string());
 
     let expanded = quote! {
-        impl syntara_core::events::EventTrait for #name {
+        impl syntara_core::events::Event for #name {
             fn name(&self) -> &str {
                 #event_name
             }
@@ -351,13 +306,17 @@ fn to_snake_case(s: &str) -> String {
 }
 
 fn pluralize(s: &str) -> String {
-    if s.ends_with('s')
+    if s.ends_with("ss")
         || s.ends_with("sh")
         || s.ends_with("ch")
         || s.ends_with('x')
         || s.ends_with('z')
     {
         format!("{s}es")
+    } else if s.ends_with('s') {
+        // Already looks plural ("Posts" -> "posts") — leave it alone rather
+        // than risk "postses".
+        s.to_string()
     } else if s.ends_with('y')
         && !s.ends_with("ay")
         && !s.ends_with("ey")

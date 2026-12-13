@@ -4014,6 +4014,7 @@ dependencies = [
  "serde",
  "serde_json",
  "syntara-orm",
+ "tempfile",
  "tokio",
  "toml",
  "url",
@@ -4088,10 +4089,20 @@ dependencies = [
 name = "syntara-macros"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "darling 0.20.11",
+ "http-body-util",
  "proc-macro2",
  "quote",
+ "serde",
+ "serde_json",
  "syn 2.0.119",
+ "syntara-core",
+ "syntara-macros",
+ "syntara-orm",
+ "tokio",
+ "tower",
+ "uuid",
 ]
 
 [[package]]

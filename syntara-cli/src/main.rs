@@ -174,6 +174,8 @@ pub enum GenerateComponent {
     Module { name: String },
     /// Generate a database seeder
     Seed { name: String },
+    /// Generate a model factory (fake-row generator for seeders)
+    Factory { name: String },
     /// Generate a test file
     Test { name: String },
     /// Generate a full CRUD resource (controller + model + migration + routes + tests)
