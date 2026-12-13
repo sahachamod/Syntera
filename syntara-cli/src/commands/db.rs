@@ -308,14 +308,29 @@ async fn refresh() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn seed(_class: Option<String>) -> anyhow::Result<()> {
+/// Seeders are real Rust code living in the project (`src/database/seeders/`,
+/// implementing `syntara_orm::seeder::Seeder`), so this CLI binary can't run
+/// them directly — it has no way to load the project's compiled types. It
+/// shells out to `cargo run -- --seed [class]` instead, which `main.rs`
+/// handles by calling `bootstrap::app::run_seeders` in-process.
+async fn seed(class: Option<String>) -> anyhow::Result<()> {
     println!("\n  {} Running seeders...\n", style("*").cyan().bold());
-    println!(
-        "  {} Seeders aren't wired up to a real database connection yet, so this is a no-op.\n  \
-         For now, insert seed data with a migration's \"-- +up\" SQL instead.\n",
-        style("!").yellow().bold()
-    );
-    Ok(())
+
+    let mut args = vec!["run".to_string(), "--".to_string(), "--seed".to_string()];
+    if let Some(name) = &class {
+        args.push(name.clone());
+    }
+
+    let status = std::process::Command::new("cargo").args(&args).status();
+
+    match status {
+        Ok(s) if s.success() => {
+            println!("\n  {} Seeding complete.\n", style("✓").green().bold());
+            Ok(())
+        }
+        Ok(s) => anyhow::bail!("cargo run exited with {s}"),
+        Err(e) => anyhow::bail!("failed to run `cargo run -- --seed`: {e}"),
+    }
 }
 
 async fn status() -> anyhow::Result<()> {

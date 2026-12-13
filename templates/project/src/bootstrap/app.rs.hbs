@@ -15,3 +15,40 @@ pub async fn create_app() -> Result<SyntaraApp, Box<dyn std::error::Error>> {
 
     Ok(app)
 }
+
+/// Connects to the configured database and runs the seeders registered in
+/// `crate::database::seeders::DatabaseSeeder`: all of them, or (if `class`
+/// is given) just the one with that name. Invoked by `syntara db seed`
+/// (which runs this via `cargo run -- --seed`, since seeders are real Rust
+/// code the CLI can't execute on its own).
+pub async fn run_seeders(class: Option<String>) -> Result<(), Box<dyn std::error::Error>> {
+    syntara_core::logging::init_default();
+
+    let config = Config::load(std::path::Path::new("."))?;
+    let url = config
+        .database()
+        .connection_url()
+        .ok_or("database.driver in syntara.toml has no built-in syntara-orm driver")?;
+    let pool = connect(&OrmDatabaseConfig::new(&url)?).await?;
+
+    match class {
+        Some(name) => {
+            if crate::database::seeders::DatabaseSeeder::run_one(&pool, &name).await? {
+                tracing::info!("Seeded: {name}");
+            } else {
+                tracing::warn!("No seeder named \"{name}\" is registered in DatabaseSeeder.");
+            }
+        }
+        None => {
+            let executed = crate::database::seeders::DatabaseSeeder::run(&pool).await?;
+            if executed.is_empty() {
+                tracing::info!("No seeders registered in DatabaseSeeder::run.");
+            }
+            for name in executed {
+                tracing::info!("Seeded: {name}");
+            }
+        }
+    }
+
+    Ok(())
+}

@@ -1,0 +1,25 @@
+// Seeders generated with `syntara generate seed <name>` land here, each
+// registered via `pub mod <name>;` below. Add each one's `Seeder` to the
+// list in `DatabaseSeeder::run`.
+use syntara_core::prelude::*;
+
+pub struct DatabaseSeeder;
+
+impl DatabaseSeeder {
+    fn runner(pool: &ConnectionPool) -> SeederRunner {
+        SeederRunner::new(pool.clone())
+        // .add_seeder(Box::new(your_seeder_module::YourSeeder))
+    }
+
+    /// Runs every registered seeder and returns the names of the ones that
+    /// ran, in order. Invoked by `syntara db seed`.
+    pub async fn run(pool: &ConnectionPool) -> OrmResult<Vec<String>> {
+        Self::runner(pool).run_all().await
+    }
+
+    /// Runs only the seeder whose `name()` matches. `false` if none did.
+    /// Invoked by `syntara db seed <name>`.
+    pub async fn run_one(pool: &ConnectionPool, name: &str) -> OrmResult<bool> {
+        Self::runner(pool).run_specific(name).await
+    }
+}

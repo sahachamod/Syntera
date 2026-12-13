@@ -150,7 +150,13 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
             return Ok(());
         }
         GenerateComponent::Seed { name } => {
-            generate_file(&engine, "seed", &name, "database/seeders", None)?;
+            generate_file(&engine, "seed", &name, "src/database/seeders", None)?;
+            println!(
+                "  Register it in src/database/seeders/mod.rs: add `pub mod {};` and \
+                 wire it into DatabaseSeeder::run with `.add_seeder(Box::new({}::...))`.",
+                to_snake_case(&name),
+                to_snake_case(&name)
+            );
         }
         GenerateComponent::Test { name } => {
             generate_file(&engine, "test", &name, "tests", None)?;

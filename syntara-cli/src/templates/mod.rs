@@ -311,8 +311,12 @@ impl<'a> TemplateEngine<'a> {
 
         // ── Database ──
         hbs.register_template_string(
-            "project/database/seeders/database_seeder.rs",
-            include_str!("../../../templates/project/database/seeders/database_seeder.rs.hbs"),
+            "project/src/database/mod.rs",
+            include_str!("../../../templates/project/src/database/mod.rs.hbs"),
+        )?;
+        hbs.register_template_string(
+            "project/src/database/seeders/mod.rs",
+            include_str!("../../../templates/project/src/database/seeders/mod.rs.hbs"),
         )?;
 
         // ── Resources ──
@@ -745,9 +749,10 @@ impl<'a> TemplateEngine<'a> {
             ("project/src/routes/web.rs", "src/routes/web.rs"),
             ("project/src/routes/api.rs", "src/routes/api.rs"),
             // Database
+            ("project/src/database/mod.rs", "src/database/mod.rs"),
             (
-                "project/database/seeders/database_seeder.rs",
-                "database/seeders/database_seeder.rs",
+                "project/src/database/seeders/mod.rs",
+                "src/database/seeders/mod.rs",
             ),
         ]
     }
