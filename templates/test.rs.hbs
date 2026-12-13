@@ -1,64 +1,51 @@
-{{#if has_controller}}
-//! HTTP tests for the {{PascalName}} resource routes.
-
-use std::sync::Arc;
-
-use axum::body::Body;
-use axum::http::Request;
+// This file lives under tests/, so it's a separate integration-test crate —
+// `crate::` here would mean this test binary, not your project. Reference
+// the project by name instead.
+use {{crate_name}}::app::models::{{snake_name}}::{{PascalName}};
 use syntara_core::prelude::*;
-use tower::ServiceExt;
-use {{crate_name}}::app::http::controllers::{{snake_name}}::{{PascalName}}Controller;
 
-fn app() -> Router {
-    let state = AppState {
-        config: Config::load(std::path::Path::new(".")).expect("load config"),
-        app_config: Arc::new(AppConfig::default()),
-    };
-    SyntaraRouter::new()
-        .resource("{{this.table_name}}", Arc::new({{PascalName}}Controller))
-        .into_axum_router()
-        .with_state(state)
-}
+/// A fresh in-memory sqlite database with the "{{this.table_name}}" table —
+/// independent of your real migrations, so these tests don't touch the
+/// project's actual database.
+async fn test_db() -> ConnectionPool {
+    let config = OrmDatabaseConfig::new("sqlite::memory:").expect("valid test db url");
+    let pool = connect(&config).await.expect("connect to in-memory sqlite");
 
-async fn send(method: &str, uri: &str, body: &str) -> StatusCode {
-    let request = Request::builder()
-        .method(method)
-        .uri(uri)
-        .header("content-type", "application/json")
-        .body(Body::from(body.to_string()))
-        .unwrap();
-    app().oneshot(request).await.unwrap().status()
+    let mut schema = Schema::new(pool.clone());
+    schema.create_table("{{this.table_name}}", |table| {
+        table.id();
+        table.timestamps();
+        // TODO: add the same columns as your migration.
+    });
+    schema.execute().await.expect("create test schema");
+
+    pool
 }
 
 #[tokio::test]
-async fn index_returns_ok() {
-    assert_eq!(send("GET", "/{{this.table_name}}", "").await, StatusCode::OK);
+async fn {{snake_name}}_create_and_find_roundtrip() {
+    let db = test_db().await;
+
+    let created = {{PascalName}}::create(&db, serde_json::json!({}))
+        .await
+        .expect("create");
+    let found = {{PascalName}}::find(&db, created.id.unwrap())
+        .await
+        .expect("find");
+
+    assert_eq!(created.id, found.id);
 }
 
 #[tokio::test]
-async fn show_returns_ok() {
-    assert_eq!(send("GET", "/{{this.table_name}}/1", "").await, StatusCode::OK);
-}
+async fn {{snake_name}}_delete_removes_the_record() {
+    let db = test_db().await;
 
-#[tokio::test]
-async fn store_returns_created() {
-    assert_eq!(send("POST", "/{{this.table_name}}", "{}").await, StatusCode::CREATED);
-}
+    let created = {{PascalName}}::create(&db, serde_json::json!({}))
+        .await
+        .expect("create");
+    {{PascalName}}::delete_record(&db, created.id.unwrap())
+        .await
+        .expect("delete");
 
-#[tokio::test]
-async fn update_returns_ok() {
-    assert_eq!(send("PUT", "/{{this.table_name}}/1", "{}").await, StatusCode::OK);
+    assert!({{PascalName}}::find(&db, created.id.unwrap()).await.is_err());
 }
-
-#[tokio::test]
-async fn destroy_returns_no_content() {
-    assert_eq!(send("DELETE", "/{{this.table_name}}/1", "").await, StatusCode::NO_CONTENT);
-}
-{{else}}
-//! Tests for {{PascalName}}.
-
-#[tokio::test]
-async fn {{snake_name}}_works() {
-    // TODO: exercise {{PascalName}} through the `{{crate_name}}` library crate
-}
-{{/if}}

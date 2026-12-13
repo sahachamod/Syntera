@@ -76,9 +76,6 @@ pub struct ComponentData {
     pub db_driver: String,
     /// The project's library crate name (for `tests/` files that import it).
     pub crate_name: String,
-    /// Whether a controller with this name exists (the test template then
-    /// tests its routes).
-    pub has_controller: bool,
 }
 
 impl ComponentData {
@@ -95,24 +92,8 @@ impl ComponentData {
             api_only: false,
             css_framework: String::new(),
             db_driver: String::new(),
-            crate_name: "app".to_string(),
-            has_controller: false,
+            crate_name: String::new(),
         }
-    }
-
-    pub fn with_crate_name(mut self, crate_name: String) -> Self {
-        self.crate_name = crate_name;
-        self
-    }
-
-    pub fn with_table_name(mut self, table_name: String) -> Self {
-        self.table_name = table_name;
-        self
-    }
-
-    pub fn with_controller(mut self, has_controller: bool) -> Self {
-        self.has_controller = has_controller;
-        self
     }
 
     pub fn with_event(mut self, event: Option<String>) -> Self {
@@ -132,6 +113,11 @@ impl ComponentData {
 
     pub fn with_db(mut self, db: String) -> Self {
         self.db_driver = db;
+        self
+    }
+
+    pub fn with_crate_name(mut self, crate_name: String) -> Self {
+        self.crate_name = crate_name;
         self
     }
 }
@@ -326,8 +312,12 @@ impl<'a> TemplateEngine<'a> {
 
         // ── Database ──
         hbs.register_template_string(
-            "project/database/seeders/database_seeder.rs",
-            include_str!("../../../templates/project/database/seeders/database_seeder.rs.hbs"),
+            "project/src/database/mod.rs",
+            include_str!("../../../templates/project/src/database/mod.rs.hbs"),
+        )?;
+        hbs.register_template_string(
+            "project/src/database/seeders/mod.rs",
+            include_str!("../../../templates/project/src/database/seeders/mod.rs.hbs"),
         )?;
 
         // ── Resources ──
@@ -410,7 +400,7 @@ impl<'a> TemplateEngine<'a> {
         hbs.register_template_string("model", include_str!("../../../templates/model.rs.hbs"))?;
         hbs.register_template_string(
             "migration",
-            include_str!("../../../templates/migration.rs.hbs"),
+            include_str!("../../../templates/migration.sql.hbs"),
         )?;
         hbs.register_template_string(
             "middleware",
@@ -760,9 +750,10 @@ impl<'a> TemplateEngine<'a> {
             ("project/src/routes/web.rs", "src/routes/web.rs"),
             ("project/src/routes/api.rs", "src/routes/api.rs"),
             // Database
+            ("project/src/database/mod.rs", "src/database/mod.rs"),
             (
-                "project/database/seeders/database_seeder.rs",
-                "database/seeders/database_seeder.rs",
+                "project/src/database/seeders/mod.rs",
+                "src/database/seeders/mod.rs",
             ),
         ]
     }

@@ -1633,6 +1633,20 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         )
     };
 
+    // `conn_string` above is a *display* pattern (e.g. "postgres://{user}:{pass}@{host}:{port}/{db}"),
+    // not a real URL — substitute in the values this scaffold actually uses so
+    // `.env`'s DB_CONNECTION_STRING is something a generated app can really connect with.
+    let db_conn_string = if db_driver == "sqlite" {
+        format!("sqlite://database/{name}.db")
+    } else {
+        db_conn_string
+            .replace("{user}", "syntara")
+            .replace("{pass}", "")
+            .replace("{host}", "127.0.0.1")
+            .replace("{port}", &db_port.to_string())
+            .replace("{db}", name)
+    };
+
     let total_steps: u64 = 12
         + if has_docker { 1 } else { 0 }
         + if has_terraform { 1 } else { 0 }
@@ -1664,8 +1678,8 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         "src/config",
         "src/routes",
         "src/bootstrap",
-        "database/migrations",
-        "database/seeders",
+        "migrations",
+        "src/database/seeders",
         "database/factories",
         "resources/views",
         "resources/css",
@@ -2013,7 +2027,7 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
     println!("     syntara generate model <name>         app/models/");
     println!("     syntara generate service <name>       app/services/");
     println!("     syntara generate resource <name>      Full CRUD (6 files)");
-    println!("     syntara generate migration <name>     database/migrations/");
+    println!("     syntara generate migration <name>     migrations/");
     println!();
 
     Ok(())

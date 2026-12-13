@@ -282,6 +282,7 @@ mod tests {
         AppState {
             config: Config::load(&dir).unwrap(),
             app_config: Arc::new(AppConfig::default()),
+            db: None,
         }
     }
 

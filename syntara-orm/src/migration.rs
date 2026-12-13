@@ -108,30 +108,32 @@ impl MigrationRunner {
     }
 
     async fn get_ran_versions(&self) -> OrmResult<Vec<String>> {
-        let sql = format!("SELECT version FROM {MIGRATIONS_TABLE} ORDER BY version ASC");
+        Ok(self
+            .get_ran_migrations()
+            .await?
+            .into_iter()
+            .map(|(version, _batch)| version)
+            .collect())
+    }
+
+    /// Returns `(version, batch)` for every migration recorded as having run,
+    /// ordered by version.
+    async fn get_ran_migrations(&self) -> OrmResult<Vec<(String, i32)>> {
+        let sql = format!("SELECT version, batch FROM {MIGRATIONS_TABLE} ORDER BY version ASC");
 
         match &self.pool {
-            ConnectionPool::Postgres(pool) => {
-                let rows: Vec<(String,)> = sqlx::query_as(&sql)
-                    .fetch_all(pool)
-                    .await
-                    .map_err(|e| OrmError::MigrationFailed(e.to_string()))?;
-                Ok(rows.into_iter().map(|(v,)| v).collect())
-            }
-            ConnectionPool::MySQL(pool) => {
-                let rows: Vec<(String,)> = sqlx::query_as(&sql)
-                    .fetch_all(pool)
-                    .await
-                    .map_err(|e| OrmError::MigrationFailed(e.to_string()))?;
-                Ok(rows.into_iter().map(|(v,)| v).collect())
-            }
-            ConnectionPool::SQLite(pool) => {
-                let rows: Vec<(String,)> = sqlx::query_as(&sql)
-                    .fetch_all(pool)
-                    .await
-                    .map_err(|e| OrmError::MigrationFailed(e.to_string()))?;
-                Ok(rows.into_iter().map(|(v,)| v).collect())
-            }
+            ConnectionPool::Postgres(pool) => sqlx::query_as(&sql)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| OrmError::MigrationFailed(e.to_string())),
+            ConnectionPool::MySQL(pool) => sqlx::query_as(&sql)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| OrmError::MigrationFailed(e.to_string())),
+            ConnectionPool::SQLite(pool) => sqlx::query_as(&sql)
+                .fetch_all(pool)
+                .await
+                .map_err(|e| OrmError::MigrationFailed(e.to_string())),
             _ => Err(OrmError::MigrationFailed(
                 "Migrations are only supported for SQL databases".into(),
             )),
@@ -310,19 +312,24 @@ impl MigrationRunner {
     }
 
     /// Reports, for every registered migration, whether it has run and (if so) when.
+    /// Reports, for every registered migration, whether it has run and (if
+    /// so) in which batch. `ran_at` is not populated — the tracking table
+    /// stores it, but reading it back portably across Postgres/MySQL/SQLite's
+    /// different timestamp representations isn't implemented yet.
     pub async fn status(&self) -> OrmResult<Vec<MigrationStatus>> {
         self.ensure_migrations_table().await?;
-        let ran = self.get_ran_versions().await?;
+        let ran: std::collections::HashMap<String, i32> =
+            self.get_ran_migrations().await?.into_iter().collect();
         let mut statuses = Vec::new();
 
         for migration in &self.migrations {
-            let is_ran = ran.contains(&migration.version().to_string());
+            let batch = ran.get(migration.version()).copied();
             statuses.push(MigrationStatus {
                 version: migration.version().to_string(),
                 name: migration.name().to_string(),
-                ran_at: if is_ran { Some(Utc::now()) } else { None },
-                batch: if is_ran { Some(1) } else { None },
-                pending: !is_ran,
+                ran_at: None,
+                batch,
+                pending: batch.is_none(),
             });
         }
 

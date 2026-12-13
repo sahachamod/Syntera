@@ -1,17 +1,17 @@
-use syntara_orm::prelude::*;
+use syntara_core::prelude::*;
 
 pub struct {{PascalName}}Seeder;
 
 #[async_trait]
 impl Seeder for {{PascalName}}Seeder {
     fn name(&self) -> &str {
-        "{{snake_name}}_seeder"
+        "{{snake_name}}"
     }
 
     async fn run(&self, pool: &ConnectionPool) -> OrmResult<()> {
         tracing::info!("Seeding {{this.table_name}}...");
 
-        // TODO: insert seed data, e.g. with a model:
+        // TODO: insert seed data, e.g.:
         // {{PascalName}}::create(pool, serde_json::json!({ "name": "Example" })).await?;
         let _ = pool;
 

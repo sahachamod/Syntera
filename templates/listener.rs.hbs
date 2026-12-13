@@ -1,26 +1,15 @@
-use syntara_core::events::{Event, EventListener};
 use syntara_core::prelude::*;
 
-/// Listener for the `{{#if event_name}}{{event_name}}{{else}}{{snake_name}}{{/if}}` event. Register it with:
-///
-/// ```ignore
-/// dispatcher
-///     .register({{PascalName}}Listener::EVENT, std::sync::Arc::new({{PascalName}}Listener))
-///     .await;
-/// ```
+// Register with: dispatcher.register("{{#if event_name}}{{event_name}}{{else}}{{snake_name}}{{/if}}", Arc::new({{PascalName}}Listener)).await;
 pub struct {{PascalName}}Listener;
-
-impl {{PascalName}}Listener {
-    /// The event name this listener handles.
-    pub const EVENT: &'static str = "{{#if event_name}}{{event_name}}{{else}}{{snake_name}}{{/if}}";
-}
 
 #[async_trait]
 impl EventListener for {{PascalName}}Listener {
     async fn handle(&self, event: &dyn Event) {
         tracing::info!("{{PascalName}}Listener handling event: {}", event.name());
 
-        let _payload = event.payload();
-        // TODO: process the event payload
+        let payload = event.payload();
+        // TODO: process event
+        let _ = payload;
     }
 }

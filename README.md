@@ -267,7 +267,11 @@ Syntara lets you choose your CSS framework during project creation (`syntara new
 
 ## Database Support (100+)
 
-Syntara supports **100+ databases** across **9 categories**. The CLI generates the right connection strings, driver configs, ports, and `.env` settings automatically.
+Syntara's `syntara new` wizard and `.env`/`syntara.toml` scaffolding recognize **100+ databases** across **9 categories**, and will fill in the right default port and config keys for any of them.
+
+**Real, working connections** (`syntara_orm::connection::connect`) exist for 5 of those driver values today: `postgres`, `mysql`/`mariadb`, `sqlite`, `mongodb`, `redis`. Of those, `Model` CRUD (`find`/`create`/`update_record`/`delete_record`/`all`, used by every `syntara generate` template) is implemented for the 3 SQL drivers — `postgres`, `mysql`, `sqlite`. `mongodb` and `redis` connect for real, but don't have `Model` support yet (Redis especially: it's a key-value store, not a place `Model`'s relational CRUD makes sense against as-is).
+
+Every other driver string in the tables below is accepted by the project wizard for naming and defaults, but has no backing in `syntara-orm` — `connection_url()` returns `None` for it and connecting fails. Picking one is a statement of intent for a driver to add, not something that works out of the box yet.
 
 <details open>
 <summary><h3>Relational Databases (SQL)</h3></summary>

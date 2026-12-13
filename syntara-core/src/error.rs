@@ -105,6 +105,16 @@ impl SyntaraError {
     }
 }
 
+impl From<syntara_orm::OrmError> for SyntaraError {
+    fn from(err: syntara_orm::OrmError) -> Self {
+        match err {
+            syntara_orm::OrmError::NotFound => SyntaraError::NotFound("Resource not found".into()),
+            syntara_orm::OrmError::ValidationError(msg) => SyntaraError::BadRequest(msg),
+            other => SyntaraError::Database(other.to_string()),
+        }
+    }
+}
+
 impl IntoResponse for SyntaraError {
     fn into_response(self) -> Response {
         let details = match &self {

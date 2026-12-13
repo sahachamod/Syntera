@@ -1,3 +1,4 @@
+-- +up
 {{#if (eq db_driver "mongodb")}}
 -- MongoDB: No SQL migration needed.
 -- Users collection is auto-created on first insert.
@@ -106,4 +107,19 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+{{/if}}
+
+-- +down
+{{#if (eq db_driver "mongodb")}}
+-- db.users.drop();
+{{else if (eq db_driver "redis")}}
+-- FLUSHDB (or delete the user:*/users:* keys individually)
+{{else if (eq db_driver "cassandra")}}
+DROP TABLE IF EXISTS users;
+{{else if (eq db_driver "dynamodb")}}
+-- aws dynamodb delete-table --table-name users
+{{else if (eq db_driver "couchdb")}}
+-- curl -X DELETE http://admin:password@localhost:5984/{{snake_name}}
+{{else}}
+DROP TABLE IF EXISTS users;
 {{/if}}

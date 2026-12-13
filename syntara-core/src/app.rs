@@ -6,6 +6,7 @@ use axum::Router;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use syntara_orm::ConnectionPool;
 use tokio::net::TcpListener;
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::CorsLayer;
@@ -15,6 +16,23 @@ use tower_http::trace::TraceLayer;
 pub struct AppState {
     pub config: Config,
     pub app_config: Arc<AppConfig>,
+    /// The application's database connection, if `database.driver` names a
+    /// backend `syntara-orm` implements (postgres, mysql/mariadb, sqlite,
+    /// mongodb, redis) and the connection succeeded. `None` otherwise — use
+    /// [`AppState::db`] for a handler-friendly error instead of matching on
+    /// this directly.
+    pub db: Option<ConnectionPool>,
+}
+
+impl AppState {
+    /// The database connection, or a [`SyntaraError::Internal`] naming why it
+    /// isn't available (no driver for the configured `database.driver`, or no
+    /// database was configured at all).
+    pub fn db(&self) -> Result<&ConnectionPool, SyntaraError> {
+        self.db
+            .as_ref()
+            .ok_or_else(|| SyntaraError::Internal("No database connection configured".into()))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -72,6 +90,7 @@ impl SyntaraApp {
         self.state = Some(AppState {
             config,
             app_config: Arc::new(self.config.clone()),
+            db: None,
         });
         Ok(self)
     }
@@ -146,6 +165,33 @@ impl SyntaraApp {
         layer
     }
 
+    /// Connects to the database named by `database.driver`. Returns `Ok(None)`
+    /// (not an error) when `driver` doesn't name a backend `syntara-orm`
+    /// implements yet, so apps that don't need a database — or that selected
+    /// one of the scaffolding-only driver names — can still start. A
+    /// configured, implemented driver that fails to actually connect (bad
+    /// credentials, unreachable host, etc.) is a real startup error.
+    async fn connect_database(
+        database: &DatabaseConfig,
+    ) -> Result<Option<ConnectionPool>, SyntaraError> {
+        let Some(url) = database.connection_url() else {
+            tracing::warn!(
+                "database.driver = \"{}\" has no built-in syntara-orm driver; Model-based database access will be unavailable",
+                database.driver
+            );
+            return Ok(None);
+        };
+
+        let orm_config = syntara_orm::connection::DatabaseConfig::new(&url)
+            .map_err(|e| SyntaraError::Config(format!("Invalid database configuration: {e}")))?;
+
+        let pool = syntara_orm::connection::connect(&orm_config)
+            .await
+            .map_err(|e| SyntaraError::Internal(format!("Failed to connect to database: {e}")))?;
+
+        Ok(Some(pool))
+    }
+
     pub async fn serve(self) -> Result<(), SyntaraError> {
         logging::init_default();
 
@@ -160,15 +206,23 @@ impl SyntaraApp {
         let router = self.router;
         let app_config = self.config;
 
-        let state = self.state.unwrap_or_else(|| {
-            let config = Config::load(&app_config.base_path).unwrap_or_else(|_| {
-                Config::load(std::path::Path::new(".")).expect("Failed to load any config")
-            });
-            AppState {
-                config,
-                app_config: Arc::new(app_config.clone()),
+        let mut state = match self.state {
+            Some(state) => state,
+            None => {
+                let config = match Config::load(&app_config.base_path) {
+                    Ok(config) => config,
+                    Err(_) => Config::load(std::path::Path::new("."))
+                        .map_err(|e| SyntaraError::Config(format!("Failed to load config: {e}")))?,
+                };
+                AppState {
+                    config,
+                    app_config: Arc::new(app_config.clone()),
+                    db: None,
+                }
             }
-        });
+        };
+
+        state.db = Self::connect_database(&app_config.database).await?;
 
         let app = router
             .layer(CompressionLayer::new())

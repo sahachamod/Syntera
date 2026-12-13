@@ -1,9 +1,23 @@
 use syntara_core::prelude::*;
 
-pub async fn check() -> Json<JsonValue> {
-    Json(json!({
-        "status": "healthy",
-        "uptime": "ok",
-        "timestamp": chrono::Utc::now().to_rfc3339()
-    }))
+pub async fn check(State(state): State<AppState>) -> (StatusCode, Json<JsonValue>) {
+    let (db_status, healthy) = match state.db() {
+        Ok(_) => ("connected", true),
+        Err(_) => ("unavailable", false),
+    };
+
+    let status_code = if healthy {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    };
+
+    (
+        status_code,
+        Json(json!({
+            "status": if healthy { "healthy" } else { "degraded" },
+            "database": db_status,
+            "timestamp": chrono::Utc::now().to_rfc3339()
+        })),
+    )
 }

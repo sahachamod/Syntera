@@ -2,6 +2,12 @@ use {{crate_name}}::bootstrap;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(pos) = args.iter().position(|arg| arg == "--seed") {
+        let class = args.get(pos + 1).cloned();
+        return bootstrap::app::run_seeders(class).await;
+    }
+
     let app = bootstrap::app::create_app().await?;
     app.serve().await?;
     Ok(())

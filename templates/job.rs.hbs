@@ -1,21 +1,7 @@
-use std::time::Duration;
-
-use syntara_core::jobs::Job;
 use syntara_core::prelude::*;
 
-/// Background job. Dispatch it with:
-///
-/// ```ignore
-/// queue.dispatch(std::sync::Arc::new({{PascalName}}Job::new(json!({ /* ... */ })))).await;
-/// ```
 pub struct {{PascalName}}Job {
-    pub data: JsonValue,
-}
-
-impl {{PascalName}}Job {
-    pub fn new(data: JsonValue) -> Self {
-        Self { data }
-    }
+    pub data: serde_json::Value,
 }
 
 #[async_trait]
@@ -32,14 +18,10 @@ impl Job for {{PascalName}}Job {
         3
     }
 
-    fn retry_delay(&self) -> Duration {
-        Duration::from_secs(5)
-    }
-
     async fn handle(&self) -> Result<(), SyntaraError> {
-        tracing::info!("Processing {{PascalName}}Job: {}", self.data);
+        tracing::info!("Processing {{PascalName}}Job");
 
-        // TODO: implement job logic
+        // TODO: implement job logic, using self.data.
 
         tracing::info!("{{PascalName}}Job completed");
         Ok(())

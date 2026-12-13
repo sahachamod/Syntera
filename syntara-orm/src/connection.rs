@@ -175,13 +175,27 @@ pub async fn connect(config: &DatabaseConfig) -> OrmResult<ConnectionPool> {
             Ok(ConnectionPool::MySQL(pool))
         }
         DatabaseType::SQLite => {
+            // sqlx won't create a missing database *file* unless told to, and
+            // won't create missing parent *directories* even then — a fresh
+            // project's configured sqlite path otherwise fails to connect at all.
+            let options: sqlx::sqlite::SqliteConnectOptions = config
+                .url
+                .parse()
+                .map_err(|e: sqlx::Error| OrmError::ConnectionFailed(e.to_string()))?;
+            if let Some(path) = options.get_filename().parent() {
+                if !path.as_os_str().is_empty() {
+                    let _ = std::fs::create_dir_all(path);
+                }
+            }
+            let options = options.create_if_missing(true);
+
             let pool = sqlx::sqlite::SqlitePoolOptions::new()
                 .min_connections(config.pool.min_connections)
                 .max_connections(config.pool.max_connections)
                 .acquire_timeout(Duration::from_secs(config.pool.connect_timeout_secs))
                 .idle_timeout(Duration::from_secs(config.pool.idle_timeout_secs))
                 .max_lifetime(Duration::from_secs(config.pool.max_lifetime_secs))
-                .connect(&config.url)
+                .connect_with(options)
                 .await
                 .map_err(|e| OrmError::ConnectionFailed(e.to_string()))?;
             Ok(ConnectionPool::SQLite(pool))

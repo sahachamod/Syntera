@@ -1,64 +1,32 @@
-use syntara_core::mail::{BuiltMail, Mailer};
 use syntara_core::prelude::*;
 
-/// {{PascalName}} email. Send it with:
-///
-/// ```ignore
-/// let mailer = syntara_core::mail::Mailer::new(&config.mail())?;
-/// {{PascalName}}Mail::new("user@example.com", json!({ /* ... */ })).send(&mailer).await?;
-/// ```
-pub struct {{PascalName}}Mail {
-    pub to: String,
-    pub data: JsonValue,
-}
+pub struct {{PascalName}}Mail;
 
 impl {{PascalName}}Mail {
-    pub fn new(to: impl Into<String>, data: JsonValue) -> Self {
-        Self {
-            to: to.into(),
-            data,
-        }
-    }
-
-    pub fn subject(&self) -> String {
-        "{{PascalName}} Notification".to_string()
-    }
-
-    pub fn html(&self) -> String {
-        // TODO: use a template engine for rich HTML emails
-        format!(
-            r#"<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body>
-  <h1>{{PascalName}}</h1>
-  <p>This is an automated notification.</p>
-  <pre>{}</pre>
-</body>
-</html>"#,
-            serde_json::to_string_pretty(&self.data).unwrap_or_default()
-        )
-    }
-
-    pub fn text(&self) -> String {
-        format!(
+    /// Builds and sends the mail via `mailer` (construct one with
+    /// `Mailer::new(&app_config.mail)` once at startup and reuse it).
+    pub async fn send(
+        mailer: &Mailer,
+        to: &str,
+        data: &serde_json::Value,
+    ) -> Result<(), SyntaraError> {
+        let text = format!(
             "{{PascalName}} Notification\n\n{}",
-            serde_json::to_string_pretty(&self.data).unwrap_or_default()
-        )
-    }
+            serde_json::to_string_pretty(data).unwrap_or_default()
+        );
+        let html = format!(
+            "<h1>{{PascalName}}</h1><pre>{}</pre>",
+            serde_json::to_string_pretty(data).unwrap_or_default()
+        );
 
-    /// Builds the message using the mailer's default sender.
-    pub fn build(&self, mailer: &Mailer) -> Result<BuiltMail, SyntaraError> {
-        mailer
+        let mail = mailer
             .compose()
-            .to(&self.to)?
-            .subject(self.subject())
-            .body_text(self.text())
-            .body_html(self.html())
-            .build()
-    }
+            .to(to)?
+            .subject("{{PascalName}} Notification")
+            .body_text(text)
+            .body_html(html)
+            .build()?;
 
-    pub async fn send(&self, mailer: &Mailer) -> Result<(), SyntaraError> {
-        mailer.send(self.build(mailer)?).await
+        mailer.send(mail).await
     }
 }

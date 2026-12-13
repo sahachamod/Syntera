@@ -21,6 +21,13 @@ async fn main() -> syntara_core::Result<()> {
 
     Syntara::create()
         .with_config_file(std::env::current_dir().unwrap_or_default())?
+        // This example doesn't use a database. "none" isn't one of the
+        // drivers syntara-orm implements, so no connection is attempted —
+        // see DatabaseConfig::connection_url.
+        .with_database(DatabaseConfig {
+            driver: "none".into(),
+            ..Default::default()
+        })
         .register_routes(router)
         .serve()
         .await

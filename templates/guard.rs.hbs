@@ -1,36 +1,19 @@
 use axum::body::Body;
 use axum::http::Request;
 use axum::middleware::Next;
+use axum::response::Response;
 use syntara_core::prelude::*;
 
-use crate::app::http::middleware::authenticate::Claims;
+// A custom guard. For role/permission checks against the authenticated user,
+// prefer `syntara_core::auth::guard::{RoleGuard, PermissionGuard}` instead of
+// writing your own — this is for logic those don't cover (e.g. resource
+// ownership). Wire it into a route with:
+//   .route_layer(axum::middleware::from_fn({{snake_name}}_guard))
 
-/// Authorization guard: lets a request through only if the authenticated user
-/// passes [`authorize`].
-///
-/// It reads the claims stored by the `authenticate` middleware, so apply it
-/// after that one:
-///
-/// ```ignore
-/// router
-///     .layer(axum::middleware::from_fn(crate::app::guards::{{snake_name}}::{{snake_name}}_guard))
-///     .layer(axum::middleware::from_fn(crate::app::http::middleware::authenticate::handle))
-/// ```
-pub async fn {{snake_name}}_guard(request: Request<Body>, next: Next) -> Result<Response, StatusCode> {
-    let claims = request
-        .extensions()
-        .get::<Claims>()
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-
-    if !authorize(claims) {
-        return Err(StatusCode::FORBIDDEN);
-    }
+pub async fn {{snake_name}}_guard(request: Request<Body>, next: Next) -> Result<Response, SyntaraError> {
+    // TODO: inspect `request` (headers, extensions set by an earlier auth
+    // middleware, path params, ...) and return an error to reject it.
+    let _ = &request;
 
     Ok(next.run(request).await)
-}
-
-/// The rule this guard enforces.
-fn authorize(claims: &Claims) -> bool {
-    // TODO: replace with this guard's rule, e.g. look up `claims.sub` and check a role
-    !claims.sub.is_empty()
 }

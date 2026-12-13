@@ -15,6 +15,9 @@ chrono.workspace = true
 uuid.workspace = true
 async-trait.workspace = true
 
+# Database (so generated apps only need syntara-core as a dependency)
+syntara-orm = { path = "../syntara-orm", version = "0.1.0" }
+
 # HTTP framework
 axum = { version = "0.7", features = ["ws", "multipart", "macros"] }
 tower = { version = "0.5", features = ["full"] }

@@ -1,42 +1,31 @@
 use syntara_core::prelude::*;
-use syntara_orm::ConnectionPool;
+use crate::app::models::{{snake_name}}::{{PascalName}};
 
-/// Business logic for {{PascalName}}, kept out of the controller.
-pub struct {{PascalName}}Service {
-    pool: ConnectionPool,
-}
+pub struct {{PascalName}}Service;
 
 impl {{PascalName}}Service {
-    pub fn new(pool: ConnectionPool) -> Self {
-        Self { pool }
+    pub async fn find_all(db: &ConnectionPool) -> Result<Vec<{{PascalName}}>, SyntaraError> {
+        Ok({{PascalName}}::all(db).await?)
     }
 
-    pub fn pool(&self) -> &ConnectionPool {
-        &self.pool
+    pub async fn find_by_id(db: &ConnectionPool, id: i64) -> Result<{{PascalName}}, SyntaraError> {
+        Ok({{PascalName}}::find(db, id).await?)
     }
 
-    pub async fn find_all(&self) -> Result<Vec<JsonValue>, SyntaraError> {
-        // TODO: implement, e.g. `{{PascalName}}::all(&self.pool).await`
-        Ok(vec![])
+    pub async fn create(db: &ConnectionPool, data: JsonValue) -> Result<{{PascalName}}, SyntaraError> {
+        // TODO: validate `data` before persisting.
+        Ok({{PascalName}}::create(db, data).await?)
     }
 
-    pub async fn find_by_id(&self, _id: &str) -> Result<Option<JsonValue>, SyntaraError> {
-        // TODO: implement, e.g. `{{PascalName}}::find(&self.pool, id).await`
-        Ok(None)
+    pub async fn update(
+        db: &ConnectionPool,
+        id: i64,
+        data: JsonValue,
+    ) -> Result<{{PascalName}}, SyntaraError> {
+        Ok({{PascalName}}::update_record(db, id, data).await?)
     }
 
-    pub async fn create(&self, data: JsonValue) -> Result<JsonValue, SyntaraError> {
-        // TODO: implement, e.g. `{{PascalName}}::create(&self.pool, data).await`
-        Ok(data)
-    }
-
-    pub async fn update(&self, _id: &str, data: JsonValue) -> Result<JsonValue, SyntaraError> {
-        // TODO: implement, e.g. `{{PascalName}}::update_record(&self.pool, id, data).await`
-        Ok(data)
-    }
-
-    pub async fn delete(&self, _id: &str) -> Result<bool, SyntaraError> {
-        // TODO: implement, e.g. `{{PascalName}}::delete_record(&self.pool, id).await`
-        Ok(true)
+    pub async fn delete(db: &ConnectionPool, id: i64) -> Result<(), SyntaraError> {
+        Ok({{PascalName}}::delete_record(db, id).await?)
     }
 }

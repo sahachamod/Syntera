@@ -121,6 +121,10 @@ pub struct DatabaseConfig {
     pub host: String,
     pub port: u16,
     pub database: String,
+    /// The file path for embedded drivers (sqlite, ...), where `database` is
+    /// just a logical name rather than where the data actually lives. Falls
+    /// back to `database` when unset.
+    pub path: Option<String>,
     pub username: String,
     pub password: String,
     pub max_connections: u32,
@@ -137,6 +141,7 @@ impl Default for DatabaseConfig {
             host: "127.0.0.1".into(),
             port: 5432,
             database: "syntara_app".into(),
+            path: None,
             username: "syntara".into(),
             password: String::new(),
             max_connections: 10,
@@ -145,6 +150,51 @@ impl Default for DatabaseConfig {
             idle_timeout_secs: 300,
             ssl_mode: "prefer".into(),
         }
+    }
+}
+
+impl DatabaseConfig {
+    /// Builds a connection URL for the database backends `syntara-orm`
+    /// actually implements (`postgres`, `mysql`/`mariadb`, `sqlite`,
+    /// `mongodb`, `redis`). Returns `None` for any other `driver` value, since
+    /// no real driver exists for it yet.
+    pub fn connection_url(&self) -> Option<String> {
+        let scheme = match self.driver.as_str() {
+            "postgres" | "postgresql" => "postgres",
+            "mysql" | "mariadb" => "mysql",
+            "sqlite" => {
+                let path = self.path.as_deref().unwrap_or(&self.database);
+                return Some(format!("sqlite://{path}"));
+            }
+            // Redis URLs use a numeric db index as the path (e.g. `/0`), not a
+            // database name, so `self.database` doesn't belong here.
+            "redis" => {
+                let mut url =
+                    url::Url::parse(&format!("redis://{}:{}", self.host, self.port)).ok()?;
+                if !self.username.is_empty() {
+                    url.set_username(&self.username).ok()?;
+                }
+                if !self.password.is_empty() {
+                    url.set_password(Some(&self.password)).ok()?;
+                }
+                return Some(url.to_string());
+            }
+            "mongodb" => "mongodb",
+            _ => return None,
+        };
+
+        let mut url = url::Url::parse(&format!(
+            "{scheme}://{}:{}/{}",
+            self.host, self.port, self.database
+        ))
+        .ok()?;
+        if !self.username.is_empty() {
+            url.set_username(&self.username).ok()?;
+        }
+        if !self.password.is_empty() {
+            url.set_password(Some(&self.password)).ok()?;
+        }
+        Some(url.to_string())
     }
 }
 
@@ -246,5 +296,94 @@ impl Default for CorsConfig {
             allow_credentials: false,
             max_age_secs: 86400,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn db(driver: &str) -> DatabaseConfig {
+        DatabaseConfig {
+            driver: driver.into(),
+            host: "db.internal".into(),
+            port: 5432,
+            database: "app_db".into(),
+            username: "app".into(),
+            password: String::new(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn connection_url_builds_postgres_url() {
+        let url = db("postgres").connection_url().unwrap();
+        assert_eq!(url, "postgres://app@db.internal:5432/app_db");
+    }
+
+    #[test]
+    fn connection_url_builds_mysql_url_for_mysql_and_mariadb() {
+        assert_eq!(
+            db("mysql").connection_url().unwrap(),
+            "mysql://app@db.internal:5432/app_db"
+        );
+        assert_eq!(
+            db("mariadb").connection_url().unwrap(),
+            "mysql://app@db.internal:5432/app_db"
+        );
+    }
+
+    #[test]
+    fn connection_url_percent_encodes_credentials() {
+        let mut config = db("postgres");
+        config.username = "a user".into();
+        config.password = "p@ss:word".into();
+        let url = config.connection_url().unwrap();
+        assert_eq!(
+            url,
+            "postgres://a%20user:p%40ss%3Aword@db.internal:5432/app_db"
+        );
+    }
+
+    #[test]
+    fn connection_url_omits_credentials_when_empty() {
+        let mut config = db("postgres");
+        config.username = String::new();
+        let url = config.connection_url().unwrap();
+        assert_eq!(url, "postgres://db.internal:5432/app_db");
+    }
+
+    #[test]
+    fn connection_url_for_sqlite_uses_database_as_path_only() {
+        let mut config = db("sqlite");
+        config.database = "app.db".into();
+        assert_eq!(config.connection_url().unwrap(), "sqlite://app.db");
+    }
+
+    #[test]
+    fn connection_url_for_sqlite_prefers_path_over_database() {
+        let mut config = db("sqlite");
+        config.database = "app".into();
+        config.path = Some("database/app.db".into());
+        assert_eq!(config.connection_url().unwrap(), "sqlite://database/app.db");
+    }
+
+    #[test]
+    fn connection_url_for_redis_has_no_database_path() {
+        let url = db("redis").connection_url().unwrap();
+        assert_eq!(url, "redis://app@db.internal:5432");
+    }
+
+    #[test]
+    fn connection_url_for_mongodb_includes_database_path() {
+        let url = db("mongodb").connection_url().unwrap();
+        assert_eq!(url, "mongodb://app@db.internal:5432/app_db");
+    }
+
+    #[test]
+    fn connection_url_is_none_for_unimplemented_drivers() {
+        assert!(db("oracle").connection_url().is_none());
+        assert!(db("mssql").connection_url().is_none());
+        assert!(db("cassandra").connection_url().is_none());
     }
 }

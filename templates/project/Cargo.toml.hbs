@@ -6,9 +6,7 @@ edition = "2021"
 [workspace]
 
 [dependencies]
-syntara-core = { git = "https://github.com/sahachamod/Syntera.git", branch = "main" }
-syntara-orm = { git = "https://github.com/sahachamod/Syntera.git", branch = "main" }
-validator = { version = "0.19", features = ["derive"] }
+syntara-core = { git = "https://github.com/sahachamod/Syntera.git", rev = "a588e78" }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -23,9 +21,6 @@ hmac = "0.12"
 sha2 = "0.10"
 rand = "0.8"
 base64 = "0.22"
-
-[dev-dependencies]
-tower = { version = "0.5", features = ["util"] }
 
 [profile.release]
 lto = true

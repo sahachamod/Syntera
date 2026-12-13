@@ -7,47 +7,15 @@ use super::{ensure_syntara_project, to_pascal_case, to_snake_case, to_table_name
 use crate::templates::{ComponentData, TemplateEngine};
 use crate::GenerateComponent;
 
-/// The project's library crate name, from `[package] name` in Cargo.toml.
-fn read_crate_name() -> String {
-    let content = fs::read_to_string("Cargo.toml").unwrap_or_default();
-    let mut in_package = false;
-    for line in content.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') {
-            in_package = trimmed == "[package]";
-            continue;
-        }
-        if in_package && trimmed.starts_with("name") {
-            if let Some(val) = trimmed.split('=').nth(1) {
-                let name = val.trim().trim_matches('"');
-                if !name.is_empty() {
-                    return name.replace('-', "_");
-                }
-            }
-        }
-    }
-    "app".to_string()
-}
-
 /// The migration that creates a model's table, named like Laravel's
 /// (`create_posts_table`).
 fn create_table_migration_name(model: &str) -> String {
     format!("create_{}_table", to_table_name(model))
 }
 
-/// `create_posts_table` creates `posts`; any other migration name keeps the
-/// table name derived from the name itself.
-fn migration_table_name(migration: &str) -> Option<String> {
-    migration
-        .strip_prefix("create_")
-        .and_then(|rest| rest.strip_suffix("_table"))
-        .filter(|table| !table.is_empty())
-        .map(str::to_string)
-}
-
 /// Adds `pub mod <module>;` to `dir/mod.rs` when that file exists, so the
 /// generated file is compiled with the app. Directories without a `mod.rs`
-/// (`tests/`, `database/`) are left alone.
+/// (such as `tests/`) are left alone.
 fn register_module(dir: &Path, module: &str) -> anyhow::Result<()> {
     let mod_rs = dir.join("mod.rs");
     if !mod_rs.exists() {
@@ -103,6 +71,32 @@ fn read_db_driver() -> String {
     } else {
         v
     }
+}
+
+/// The project's own package name, read from `Cargo.toml` — integration
+/// tests under `tests/` need it to refer back into the crate they're testing
+/// (`crate::` there means the test binary itself, not the project).
+fn read_crate_name() -> String {
+    let content = fs::read_to_string("Cargo.toml").unwrap_or_default();
+    let mut in_package = false;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed == "[package]" {
+            in_package = true;
+            continue;
+        }
+        if trimmed.starts_with('[') {
+            in_package = false;
+        }
+        if in_package && trimmed.starts_with("name") {
+            if let Some(val) = trimmed.split('=').nth(1) {
+                // Cargo accepts hyphens in a package name but a `use` path needs
+                // the identifier form, where rustc treats them as underscores.
+                return val.trim().trim_matches('"').replace('-', "_");
+            }
+        }
+    }
+    String::new()
 }
 
 pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
@@ -183,17 +177,23 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
                 to_snake_case(&name)
             );
             println!(
-                "    - Migration:   database/migrations/.._{}.rs",
+                "    - Migration:   migrations/.._{}.sql",
                 to_snake_case(&migration_name)
             );
             println!();
             return Ok(());
         }
         GenerateComponent::Seed { name } => {
-            generate_file(&engine, "seed", &name, "database/seeders", None)?;
+            generate_file(&engine, "seed", &name, "src/database/seeders", None)?;
+            println!(
+                "  Add it to DatabaseSeeder::runner in src/database/seeders/mod.rs: \
+                 .add_seeder(Box::new({}::{}Seeder))",
+                to_snake_case(&name),
+                to_pascal_case(&name)
+            );
         }
         GenerateComponent::Test { name } => {
-            generate_test(&engine, &name)?;
+            generate_file(&engine, "test", &name, "tests", None)?;
         }
         GenerateComponent::Resource { name, api } => {
             generate_resource(&engine, &name, api)?;
@@ -298,12 +298,10 @@ fn generate_file(
     dir: &str,
     api: Option<bool>,
 ) -> anyhow::Result<()> {
-    let mut data = ComponentData::new(name);
+    let mut data = ComponentData::new(name).with_crate_name(read_crate_name());
     if let Some(api_flag) = api {
         data = data.with_api(api_flag);
     }
-
-    data = data.with_crate_name(read_crate_name());
 
     let content = engine.render(template, &data)?;
     let dir_path = Path::new(dir);
@@ -315,34 +313,30 @@ fn generate_file(
     register_module(dir_path, &module)
 }
 
-/// Writes `tests/<name>.rs`, where `cargo test` runs it. When a controller of
-/// the same name exists, the test exercises its resource routes.
-fn generate_test(engine: &TemplateEngine, name: &str) -> anyhow::Result<()> {
-    let module = to_snake_case(name);
-    let has_controller = Path::new("src/app/http/controllers")
-        .join(format!("{module}.rs"))
-        .exists();
-    let data = ComponentData::new(name)
-        .with_crate_name(read_crate_name())
-        .with_controller(has_controller);
-    let content = engine.render("test", &data)?;
-
-    let dir = Path::new("tests");
-    fs::create_dir_all(dir)?;
-    write_file(&dir.join(format!("{module}.rs")), &content, "test", name)
-}
-
 fn generate_migration(engine: &TemplateEngine, name: &str) -> anyhow::Result<()> {
     let mut data = ComponentData::new(name);
-    if let Some(table) = migration_table_name(&to_snake_case(name)) {
-        data = data.with_table_name(table);
+    data.db_driver = read_db_driver();
+    // Migration names conventionally read like "create_posts_table" — pull the
+    // subject out so the generated SQL targets "posts", not the literal name
+    // (which `ComponentData::new` would otherwise pluralize into "create_posts_tables").
+    if let Some(subject) = to_snake_case(name).strip_prefix("create_").and_then(|s| {
+        s.strip_suffix("_table")
+            .or_else(|| s.strip_suffix("_tables"))
+    }) {
+        // `to_table_name` pluralizes, but is idempotent on an already-plural
+        // subject ("posts" stays "posts"), so this is correct whether the
+        // migration name came from a singular resource name ("create_post_table",
+        // from `generate resource post`) or a human-written plural one
+        // ("create_posts_table") — and it matches what ComponentData::new(name)
+        // computed for the model this migration's table belongs to.
+        data.table_name = to_table_name(subject);
     }
     let content = engine.render("migration", &data)?;
 
-    let dir = Path::new("database/migrations");
+    let dir = Path::new("migrations");
     fs::create_dir_all(dir)?;
 
-    let filename = format!("{}_{}.rs", data.timestamp, to_snake_case(name));
+    let filename = format!("{}_{}.sql", data.timestamp, to_snake_case(name));
     let file_path = dir.join(&filename);
     write_file(&file_path, &content, "migration", name)
 }
@@ -368,7 +362,7 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
     let migration_name = create_table_migration_name(name);
     generate_migration(engine, &migration_name)?;
 
-    generate_test(engine, name)?;
+    generate_file(engine, "test", name, "tests", None)?;
 
     println!(
         "\n  {} Resource {} generated successfully!\n",
@@ -393,17 +387,20 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
         to_snake_case(name)
     );
     println!(
-        "    - Migration:   database/migrations/.._{}.rs",
+        "    - Migration:   migrations/.._{}.sql",
         to_snake_case(&migration_name)
     );
     println!("    - Test:        tests/{}.rs", to_snake_case(name));
     println!();
     println!("    {}  Next steps:", style("→").cyan());
-    println!(
-        "    1. Add routes in src/routes/api.rs: .resource(\"{}\", std::sync::Arc::new({}Controller))",
-        to_table_name(name),
-        to_pascal_case(name)
-    );
+    let (module, table) = (to_snake_case(name), to_table_name(name));
+    println!("    1. Add routes in src/routes/api.rs (served under /api/v1):");
+    println!("         use crate::app::http::controllers::{module};");
+    println!("         .get(\"/{table}\", {module}::index)");
+    println!("         .post(\"/{table}\", {module}::store)");
+    println!("         .get(\"/{table}/:id\", {module}::show)");
+    println!("         .put(\"/{table}/:id\", {module}::update)");
+    println!("         .delete(\"/{table}/:id\", {module}::destroy)");
     println!("    2. Run: syntara db migrate");
     println!();
 
@@ -551,7 +548,7 @@ fn generate_frontend_page(
 
         // SQL migration
         let migration_content = engine.render("frontend/create_users_migration.sql", &data)?;
-        let mig_dir = Path::new("database/migrations");
+        let mig_dir = Path::new("migrations");
         fs::create_dir_all(mig_dir)?;
         let ts = chrono::Utc::now().format("%Y%m%d%H%M%S").to_string();
         let mig_path = mig_dir.join(format!("{}_create_users_table.sql", ts));

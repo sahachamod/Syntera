@@ -1,60 +1,45 @@
-use std::collections::HashMap;
-use std::sync::Arc;
-
-use syntara_core::controller::{created, no_content, ok};
+// Expects a `{{PascalName}}` model at `src/app/models/{{snake_name}}.rs` — generated
+// for you by `syntara generate resource {{snake_name}}`. If you ran
+// `syntara generate controller` on its own, create that model first with
+// `syntara generate model {{snake_name}}` (which also registers it in
+// `src/app/models/mod.rs`), or edit the import below to point at an existing one.
 use syntara_core::prelude::*;
+use crate::app::models::{{snake_name}}::{{PascalName}};
 
-/// Resource controller for {{PascalName}}.
-///
-/// Register all of its routes in `src/routes/api.rs`:
-///
-/// ```ignore
-/// router.resource("{{this.table_name}}", std::sync::Arc::new({{PascalName}}Controller))
-/// ```
-pub struct {{PascalName}}Controller;
+pub async fn index(State(state): State<AppState>) -> Result<Response, SyntaraError> {
+    let items = {{PascalName}}::all(state.db()?).await?;
+    Ok(ok(items))
+}
 
-#[async_trait]
-impl Controller for {{PascalName}}Controller {
-    /// GET /{{this.table_name}}
-    async fn index(
-        self: Arc<Self>,
-        _state: State<AppState>,
-        _query: Query<HashMap<String, String>>,
-    ) -> Response {
-        // TODO: load records, e.g. `{{PascalName}}::all(&pool).await`
-        ok(Vec::<JsonValue>::new())
-    }
+pub async fn show(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Response, SyntaraError> {
+    let item = {{PascalName}}::find(state.db()?, id).await?;
+    Ok(ok(item))
+}
 
-    /// GET /{{this.table_name}}/:id
-    async fn show(self: Arc<Self>, _state: State<AppState>, Path(id): Path<String>) -> Response {
-        // TODO: load the record by id
-        ok(json!({ "id": id }))
-    }
+pub async fn store(
+    State(state): State<AppState>,
+    Json(body): Json<JsonValue>,
+) -> Result<Response, SyntaraError> {
+    let item = {{PascalName}}::create(state.db()?, body).await?;
+    Ok(created(item))
+}
 
-    /// POST /{{this.table_name}}
-    async fn store(
-        self: Arc<Self>,
-        _state: State<AppState>,
-        Json(body): Json<JsonValue>,
-    ) -> Response {
-        // TODO: validate and create
-        created(body)
-    }
+pub async fn update(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<JsonValue>,
+) -> Result<Response, SyntaraError> {
+    let item = {{PascalName}}::update_record(state.db()?, id, body).await?;
+    Ok(ok(item))
+}
 
-    /// PUT /{{this.table_name}}/:id
-    async fn update(
-        self: Arc<Self>,
-        _state: State<AppState>,
-        Path(id): Path<String>,
-        Json(body): Json<JsonValue>,
-    ) -> Response {
-        // TODO: validate and update
-        ok(json!({ "id": id, "data": body }))
-    }
-
-    /// DELETE /{{this.table_name}}/:id
-    async fn destroy(self: Arc<Self>, _state: State<AppState>, Path(_id): Path<String>) -> Response {
-        // TODO: delete the record
-        no_content()
-    }
+pub async fn destroy(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Response, SyntaraError> {
+    {{PascalName}}::delete_record(state.db()?, id).await?;
+    Ok(no_content())
 }
