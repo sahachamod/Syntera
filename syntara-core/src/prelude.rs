@@ -16,6 +16,7 @@ pub use crate::controller::{
     ApiResponse, Controller, JsonResponse, ResponseBuilder,
 };
 pub use crate::error::SyntaraError;
+pub use crate::http::response::{PaginatedResponse, PaginationInfo, SyntaraResponse};
 pub use crate::router::SyntaraRouter;
 pub use crate::validation::{validate, RuleValidator, ValidationErrors};
 pub use crate::Syntara;
@@ -26,6 +27,7 @@ pub use crate::mail::{BuiltMail, MailBuilder, Mailer};
 pub use crate::websocket::{BroadcastMessage, Channel, WebSocketHandler, WebSocketManager};
 
 pub use syntara_orm::connection::{connect, DatabaseConfig as OrmDatabaseConfig};
+pub use syntara_orm::query::Value as OrmValue;
 pub use syntara_orm::schema::Schema;
 pub use syntara_orm::seeder::{Factory, Seeder, SeederRunner};
 pub use syntara_orm::{ConnectionPool, Model, OrmError, OrmResult, SoftDelete};

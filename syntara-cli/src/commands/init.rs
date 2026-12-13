@@ -86,7 +86,7 @@ pub async fn execute(defaults: bool) -> anyhow::Result<()> {
         "src/bootstrap",
         "database/migrations",
         "src/database/seeders",
-        "database/factories",
+        "src/database/factories",
         "resources/views",
         "resources/css",
         "resources/js",

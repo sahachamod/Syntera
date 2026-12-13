@@ -123,8 +123,8 @@ pub enum Relation {
 ///
 /// `created_at`/`updated_at`/`deleted_at` are written as timestamps (native
 /// `TIMESTAMPTZ` on Postgres). For models with a UUID primary key, set
-/// [`Model::uuid_primary_key`] (`#[derive(Model)]` does this for a `Uuid`
-/// key field): `create` then generates the key when the data has none, and
+/// [`Model::uuid_primary_key`] (`syntara_macros::model` does this for a
+/// `Uuid` key field): `create` then generates the key when the data has none, and
 /// string ids passed to `find`/`update_record`/`delete_record` are bound as
 /// UUIDs, which Postgres requires for `UUID` columns.
 #[async_trait]

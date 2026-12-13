@@ -7,11 +7,7 @@
 //! MySQL or SQLite connections; see the trait's own docs for details and for
 //! the (currently unsupported) MongoDB/Redis case.
 //!
-//! Most code only needs `use syntara_orm::prelude::*;`, which includes
-//! `#[derive(Model)]`.
-
-// Lets `#[derive(Model)]`'s `::syntara_orm::...` paths resolve inside this crate.
-extern crate self as syntara_orm;
+//! Most code only needs `use syntara_orm::prelude::*;`.
 
 pub mod connection;
 pub mod drivers;
@@ -29,16 +25,6 @@ pub use model::{Model, Relation, SoftDelete};
 pub use query::{OrderDirection, PaginatedResult, QueryBuilder, Value};
 pub use schema::{ColumnBuilder, ForeignKeyAction, Schema, TableBuilder};
 pub use seeder::{Factory, Seeder, SeederRunner};
-/// `#[derive(Model)]` and `#[model(...)]`; see [`Model`] for what they implement.
-pub use syntara_macros::{model, Model};
-
-/// Re-exports used by code that `syntara-macros` generates, so applications
-/// don't need their own `serde`/`serde_json` dependencies for it. Not public API.
-#[doc(hidden)]
-pub mod __private {
-    pub use serde;
-    pub use serde_json;
-}
 
 use serde::{Deserialize, Serialize};
 

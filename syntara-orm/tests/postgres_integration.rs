@@ -28,18 +28,41 @@ async fn pool() -> Option<ConnectionPool> {
     Some(connect(&config).await.expect("should connect to postgres"))
 }
 
-/// A UUID-keyed model declared with `#[derive(Model)]`, like the one
-/// `syntara generate model` produces. `deleted_at` makes it `SoftDelete`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, syntara_orm::Model)]
-#[syntara(table = "syntara_pg_posts")]
+/// A UUID-keyed model with soft deletes, implemented by hand.
+/// (`syntara_macros::model` sets `uuid_primary_key` the same way for a
+/// `Uuid` key field.)
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct PgPost {
-    #[syntara(primary_key)]
     id: Uuid,
     title: String,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
     deleted_at: Option<DateTime<Utc>>,
 }
+
+impl Model for PgPost {
+    fn table_name() -> &'static str {
+        "syntara_pg_posts"
+    }
+
+    fn fillable() -> &'static [&'static str] {
+        &["title"]
+    }
+
+    fn uuid_primary_key() -> bool {
+        true
+    }
+
+    fn from_json(data: JsonValue) -> OrmResult<Self> {
+        Ok(serde_json::from_value(data)?)
+    }
+
+    fn to_json(&self) -> OrmResult<JsonValue> {
+        Ok(serde_json::to_value(self)?)
+    }
+}
+
+impl SoftDelete for PgPost {}
 
 /// An integer-keyed model (`BIGSERIAL`), implemented by hand.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

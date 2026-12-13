@@ -1680,7 +1680,7 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         "src/bootstrap",
         "migrations",
         "src/database/seeders",
-        "database/factories",
+        "src/database/factories",
         "resources/views",
         "resources/css",
         "resources/js",
@@ -1818,7 +1818,6 @@ pub async fn execute(name: &str, defaults: bool) -> anyhow::Result<()> {
         "storage/cache",
         "storage/framework/sessions",
         "storage/framework/views",
-        "database/factories",
     ] {
         fs::write(project_path.join(dir).join(".gitkeep"), "")?;
     }

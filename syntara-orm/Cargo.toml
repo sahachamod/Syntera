@@ -5,7 +5,6 @@ edition.workspace = true
 description = "Syntara Framework - Multi-database ORM with migrations and query builder"
 
 [dependencies]
-syntara-macros = { path = "../syntara-macros" }
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

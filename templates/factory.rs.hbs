@@ -1,0 +1,53 @@
+use syntara_core::prelude::*;
+
+use crate::app::models::{{snake_name}}::{{PascalName}};
+
+/// Builds fake `{{PascalName}}` rows with `syntara_orm::seeder::Factory`.
+/// Use from a seeder: `{{PascalName}}Factory::create_many(pool, 10).await?;`
+pub struct {{PascalName}}Factory;
+
+impl {{PascalName}}Factory {
+    fn factory(count: usize) -> Factory {
+        Factory::new("{{this.table_name}}").count(count)
+        // TODO: declare fields, e.g.:
+        // .field_random_string("title", 12)
+        // .field_email("email", "example.com")
+    }
+
+    /// Generates `count` fake rows and inserts each one as a real
+    /// `{{PascalName}}` via `Model::create`.
+    pub async fn create_many(pool: &ConnectionPool, count: usize) -> OrmResult<Vec<{{PascalName}}>> {
+        let rows = Self::factory(count).generate();
+        let mut created = Vec::with_capacity(rows.len());
+        for row in rows {
+            created.push({{PascalName}}::create(pool, row_to_json(row)).await?);
+        }
+        Ok(created)
+    }
+}
+
+fn row_to_json(row: Vec<(String, OrmValue)>) -> JsonValue {
+    let map = row
+        .into_iter()
+        .map(|(key, value)| {
+            let json_value = match value {
+                OrmValue::Null => JsonValue::Null,
+                OrmValue::Bool(b) => JsonValue::Bool(b),
+                OrmValue::Int(i) => JsonValue::from(i),
+                OrmValue::Float(f) => JsonValue::from(f),
+                OrmValue::String(s) => JsonValue::String(s),
+                OrmValue::Bytes(b) => JsonValue::String(String::from_utf8_lossy(&b).into_owned()),
+                OrmValue::Json(j) => j,
+                // Newer syntara-orm versions add `Uuid` and `DateTime` values.
+                // Their `Display` form is a quoted SQL literal ('...'), so strip
+                // the quotes to store the plain text. Unreachable on versions
+                // without those variants, hence the `allow`.
+                #[allow(unreachable_patterns)]
+                other => JsonValue::String(other.to_string().trim_matches('\'').to_string()),
+            };
+            (key, json_value)
+        })
+        .collect();
+
+    JsonValue::Object(map)
+}

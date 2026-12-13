@@ -192,6 +192,9 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
                 to_pascal_case(&name)
             );
         }
+        GenerateComponent::Factory { name } => {
+            generate_file(&engine, "factory", &name, "src/database/factories", None)?;
+        }
         GenerateComponent::Test { name } => {
             generate_file(&engine, "test", &name, "tests", None)?;
         }
