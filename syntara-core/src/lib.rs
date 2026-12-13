@@ -11,16 +11,17 @@ pub mod config;
 pub mod controller;
 pub mod error;
 pub mod events;
+pub mod http;
 pub mod jobs;
 pub mod logging;
 pub mod mail;
-pub mod middleware;
 pub mod prelude;
-pub mod request;
-pub mod response;
-pub mod router;
 pub mod validation;
 pub mod websocket;
+
+// Flat aliases for the modules now grouped under `http`, kept so existing
+// `syntara_core::router`/`request`/`response`/`middleware` imports keep working.
+pub use http::{middleware, request, response, router};
 
 pub use app::{AppConfig, AppState, SyntaraApp};
 pub use config::Config;
