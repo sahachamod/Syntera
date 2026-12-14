@@ -38,6 +38,12 @@ fn row_to_json(row: Vec<(String, OrmValue)>) -> JsonValue {
                 OrmValue::String(s) => JsonValue::String(s),
                 OrmValue::Bytes(b) => JsonValue::String(String::from_utf8_lossy(&b).into_owned()),
                 OrmValue::Json(j) => j,
+                // Newer syntara-orm versions add `Uuid` and `DateTime` values.
+                // Their `Display` form is a quoted SQL literal ('...'), so strip
+                // the quotes to store the plain text. Unreachable on versions
+                // without those variants, hence the `allow`.
+                #[allow(unreachable_patterns)]
+                other => JsonValue::String(other.to_string().trim_matches('\'').to_string()),
             };
             (key, json_value)
         })

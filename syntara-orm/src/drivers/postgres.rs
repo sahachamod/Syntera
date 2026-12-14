@@ -31,6 +31,10 @@ fn bind_params<'q>(
             DatabaseValue::String(s) => query.bind(s.as_str()),
             DatabaseValue::Bytes(b) => query.bind(b.as_slice()),
             DatabaseValue::Json(j) => query.bind(j),
+            // Native types: Postgres won't implicitly cast a text parameter to
+            // UUID or TIMESTAMPTZ.
+            DatabaseValue::Uuid(u) => query.bind(*u),
+            DatabaseValue::DateTime(dt) => query.bind(*dt),
         };
     }
     query
@@ -56,10 +60,35 @@ fn pg_row_to_db_row(row: &sqlx::postgres::PgRow) -> DatabaseRow {
                     .try_get::<bool, _>(ordinal)
                     .ok()
                     .map(DatabaseValue::Bool),
-                "INT2" | "INT4" => row
+                "INT2" => row
+                    .try_get::<i16, _>(ordinal)
+                    .ok()
+                    .map(|i| DatabaseValue::Int(i as i64)),
+                "INT4" => row
                     .try_get::<i32, _>(ordinal)
                     .ok()
                     .map(|i| DatabaseValue::Int(i as i64)),
+                "UUID" => row
+                    .try_get::<uuid::Uuid, _>(ordinal)
+                    .ok()
+                    .map(DatabaseValue::Uuid),
+                "TIMESTAMPTZ" => row
+                    .try_get::<chrono::DateTime<chrono::Utc>, _>(ordinal)
+                    .ok()
+                    .map(DatabaseValue::DateTime),
+                // TIMESTAMP (without time zone) is read as UTC.
+                "TIMESTAMP" => row
+                    .try_get::<chrono::NaiveDateTime, _>(ordinal)
+                    .ok()
+                    .map(|dt| DatabaseValue::DateTime(dt.and_utc())),
+                "DATE" => row
+                    .try_get::<chrono::NaiveDate, _>(ordinal)
+                    .ok()
+                    .map(|d| DatabaseValue::String(d.to_string())),
+                "TIME" => row
+                    .try_get::<chrono::NaiveTime, _>(ordinal)
+                    .ok()
+                    .map(|t| DatabaseValue::String(t.to_string())),
                 "INT8" => row.try_get::<i64, _>(ordinal).ok().map(DatabaseValue::Int),
                 "FLOAT4" => row
                     .try_get::<f32, _>(ordinal)

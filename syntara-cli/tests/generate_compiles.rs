@@ -4,9 +4,9 @@
 //! unit tests in `templates::tests` only checked that handlebars could
 //! render a template, not that the result is valid, type-correct Rust —
 //! that's what let the problem through. This scaffolds a real project,
-//! runs one of every generator against it, wires up the manual
-//! registrations the CLI's own output asks for, and runs `cargo check`
-//! against the result.
+//! runs one of every generator against it, checks that each generated
+//! module was registered in its `mod.rs` (the CLI does that itself), and runs
+//! `cargo check` against the result.
 
 use std::fs;
 use std::path::Path;
@@ -41,6 +41,20 @@ fn append(path: &Path, line: &str) {
     fs::write(path, content).unwrap_or_else(|e| panic!("writing {}: {e}", path.display()));
 }
 
+/// `syntara generate` adds `pub mod <name>;` to the target directory's
+/// `mod.rs` itself. Check that it did, exactly once: a second copy (for
+/// example, added by hand) would not compile.
+fn assert_registered(mod_rs: &Path, line: &str) {
+    let content =
+        fs::read_to_string(mod_rs).unwrap_or_else(|e| panic!("reading {}: {e}", mod_rs.display()));
+    assert_eq!(
+        content.lines().filter(|l| l.trim() == line).count(),
+        1,
+        "expected exactly one `{line}` in {}:\n{content}",
+        mod_rs.display()
+    );
+}
+
 #[test]
 fn generated_project_with_one_of_every_component_compiles() {
     let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -63,7 +77,11 @@ fn generated_project_with_one_of_every_component_compiles() {
     fs::write(&cargo_toml_path, patched).unwrap();
 
     let syntara_toml_path = project_dir.join("syntara.toml");
-    let syntara_toml = fs::read_to_string(&syntara_toml_path).unwrap();
+    // Templates are checked out with CRLF line endings on Windows (git's
+    // core.autocrlf), so normalize before matching the section below.
+    let syntara_toml = fs::read_to_string(&syntara_toml_path)
+        .unwrap()
+        .replace("\r\n", "\n");
     let patched = syntara_toml.replace(
         &format!(
             "[database]\ntype = \"postgres\"\ndriver = \"postgres\"\ndatabase = \"{project_name}\"\nusername = \"syntara\"\npassword = \"\"\nhost = \"127.0.0.1\"\nport = 5432\npool_size = 10\ntimeout = 30"
@@ -80,12 +98,16 @@ fn generated_project_with_one_of_every_component_compiles() {
 
     // One full resource (controller + model + service + dto + migration + test).
     run(&project_dir, &["generate", "resource", "post"]);
-    append(&project_dir.join("src/app/models/mod.rs"), "pub mod post;");
-    append(
+    assert_registered(
+        &project_dir.join("src/app/services/mod.rs"),
+        "pub mod post;",
+    );
+    assert_registered(&project_dir.join("src/app/models/mod.rs"), "pub mod post;");
+    assert_registered(
         &project_dir.join("src/app/http/controllers/mod.rs"),
         "pub mod post;",
     );
-    append(
+    assert_registered(
         &project_dir.join("src/app/http/requests/mod.rs"),
         "pub mod post;",
     );
@@ -120,19 +142,19 @@ pub struct Widget {
     // One of every other standalone generator, each under a name that
     // doesn't collide with "post" in its own output directory.
     run(&project_dir, &["generate", "guard", "widget"]);
-    append(
+    assert_registered(
         &project_dir.join("src/app/guards/mod.rs"),
         "pub mod widget;",
     );
 
     run(&project_dir, &["generate", "middleware", "widget"]);
-    append(
+    assert_registered(
         &project_dir.join("src/app/http/middleware/mod.rs"),
         "pub mod widget;",
     );
 
     run(&project_dir, &["generate", "event", "widget_created"]);
-    append(
+    assert_registered(
         &project_dir.join("src/app/events/mod.rs"),
         "pub mod widget_created;",
     );
@@ -147,31 +169,31 @@ pub struct Widget {
             "widget_created",
         ],
     );
-    append(
+    assert_registered(
         &project_dir.join("src/app/listeners/mod.rs"),
         "pub mod widget_listener;",
     );
 
     run(&project_dir, &["generate", "job", "send_widget"]);
-    append(
+    assert_registered(
         &project_dir.join("src/app/jobs/mod.rs"),
         "pub mod send_widget;",
     );
 
     run(&project_dir, &["generate", "mail", "widget_mail"]);
-    append(
+    assert_registered(
         &project_dir.join("src/app/mail/mod.rs"),
         "pub mod widget_mail;",
     );
 
     run(&project_dir, &["generate", "channel", "chat"]);
-    append(
+    assert_registered(
         &project_dir.join("src/app/http/controllers/mod.rs"),
         "pub mod chat;",
     );
 
     run(&project_dir, &["generate", "validator", "widget"]);
-    append(
+    assert_registered(
         &project_dir.join("src/app/http/requests/mod.rs"),
         "pub mod widget;",
     );
@@ -179,13 +201,13 @@ pub struct Widget {
     // seed/factory need a matching model (by design — see their templates'
     // header comments), so they target "post" rather than "widget".
     run(&project_dir, &["generate", "seed", "post"]);
-    append(
+    assert_registered(
         &project_dir.join("src/database/seeders/mod.rs"),
         "pub mod post;",
     );
 
     run(&project_dir, &["generate", "factory", "post"]);
-    append(
+    assert_registered(
         &project_dir.join("src/database/factories/mod.rs"),
         "pub mod post;",
     );

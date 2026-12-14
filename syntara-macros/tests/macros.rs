@@ -55,6 +55,56 @@ async fn model_macro_generates_working_crud_and_soft_delete() {
         .expect("soft delete");
 }
 
+// A `Uuid` primary key is detected: `create` generates the key, and lookups
+// accept it as a `Uuid` or as its string form.
+#[model]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Note {
+    id: uuid::Uuid,
+    body: String,
+    created_at: Option<String>,
+    updated_at: Option<String>,
+}
+
+#[tokio::test]
+async fn model_macro_detects_a_uuid_primary_key() {
+    use syntara_orm::connection::{connect, DatabaseConfig};
+    use syntara_orm::schema::Schema;
+    use syntara_orm::Model;
+
+    assert!(Note::uuid_primary_key());
+    assert!(!Post::uuid_primary_key());
+
+    let config = DatabaseConfig::new("sqlite::memory:").expect("valid test db url");
+    let pool = connect(&config).await.expect("connect to in-memory sqlite");
+
+    let mut schema = Schema::new(pool.clone());
+    schema.create_table("notes", |table| {
+        table.uuid_id();
+        table.text("body");
+        table.timestamps();
+    });
+    schema.execute().await.expect("create test schema");
+
+    // SQLite has no default for a UUID column, so `create` has to generate it.
+    let created = Note::create(&pool, serde_json::json!({ "body": "hi" }))
+        .await
+        .expect("create");
+    assert_eq!(created.body, "hi");
+
+    let found = Note::find(&pool, created.id).await.expect("find by Uuid");
+    assert_eq!(found, created);
+    let by_string = Note::find(&pool, created.id.to_string())
+        .await
+        .expect("find by string");
+    assert_eq!(by_string.id, created.id);
+
+    Note::delete_record(&pool, created.id)
+        .await
+        .expect("delete");
+    assert!(Note::find(&pool, created.id).await.is_err());
+}
+
 // ---------------------------------------------------------------------
 // derive(Event): must implement the real syntara_core::events::Event.
 // ---------------------------------------------------------------------

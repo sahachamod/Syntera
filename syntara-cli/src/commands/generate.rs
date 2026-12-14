@@ -7,6 +7,41 @@ use super::{ensure_syntara_project, to_pascal_case, to_snake_case, to_table_name
 use crate::templates::{ComponentData, TemplateEngine};
 use crate::GenerateComponent;
 
+/// The migration that creates a model's table, named like Laravel's
+/// (`create_posts_table`).
+fn create_table_migration_name(model: &str) -> String {
+    format!("create_{}_table", to_table_name(model))
+}
+
+/// Adds `pub mod <module>;` to `dir/mod.rs` when that file exists, so the
+/// generated file is compiled with the app. Directories without a `mod.rs`
+/// (such as `tests/`) are left alone.
+fn register_module(dir: &Path, module: &str) -> anyhow::Result<()> {
+    let mod_rs = dir.join("mod.rs");
+    if !mod_rs.exists() {
+        return Ok(());
+    }
+    let content = fs::read_to_string(&mod_rs)?;
+    let declaration = format!("pub mod {module};");
+    if content.lines().any(|l| l.trim() == declaration) {
+        return Ok(());
+    }
+    let mut updated = content.trim_end().to_string();
+    if !updated.is_empty() {
+        updated.push('\n');
+    }
+    updated.push_str(&declaration);
+    updated.push('\n');
+    fs::write(&mod_rs, updated)?;
+    println!(
+        "  {} Registered {} in {}",
+        style("✓").green().bold(),
+        style(module).cyan(),
+        style(mod_rs.display()).dim()
+    );
+    Ok(())
+}
+
 fn read_toml_value(key: &str) -> String {
     let content = fs::read_to_string("syntara.toml").unwrap_or_default();
     for line in content.lines() {
@@ -81,8 +116,7 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
         GenerateComponent::Model { name, migration } => {
             generate_file(&engine, "model", &name, "src/app/models", None)?;
             if migration {
-                let migration_name = format!("create_{}_table", to_snake_case(&name));
-                generate_migration(&engine, &migration_name)?;
+                generate_migration(&engine, &create_table_migration_name(&name))?;
             }
         }
         GenerateComponent::Migration { name } => {
@@ -119,7 +153,7 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
             generate_file(&engine, "service", &name, "src/app/services", None)?;
             generate_file(&engine, "model", &name, "src/app/models", None)?;
             generate_file(&engine, "dto", &name, "src/app/http/requests", None)?;
-            let migration_name = format!("create_{}_table", to_snake_case(&name));
+            let migration_name = create_table_migration_name(&name);
             generate_migration(&engine, &migration_name)?;
             println!(
                 "\n  {} Module {} generated!",
@@ -152,18 +186,14 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
         GenerateComponent::Seed { name } => {
             generate_file(&engine, "seed", &name, "src/database/seeders", None)?;
             println!(
-                "  Register it in src/database/seeders/mod.rs: add `pub mod {};` and \
-                 wire it into DatabaseSeeder::run with `.add_seeder(Box::new({}::...))`.",
+                "  Add it to DatabaseSeeder::runner in src/database/seeders/mod.rs: \
+                 .add_seeder(Box::new({}::{}Seeder))",
                 to_snake_case(&name),
-                to_snake_case(&name)
+                to_pascal_case(&name)
             );
         }
         GenerateComponent::Factory { name } => {
             generate_file(&engine, "factory", &name, "src/database/factories", None)?;
-            println!(
-                "  Register it in src/database/factories/mod.rs: add `pub mod {};`.",
-                to_snake_case(&name)
-            );
         }
         GenerateComponent::Test { name } => {
             generate_file(&engine, "test", &name, "tests", None)?;
@@ -182,12 +212,16 @@ pub async fn execute(component: GenerateComponent) -> anyhow::Result<()> {
             generate_file(&engine, "event", &name, "src/app/events", None)?;
         }
         GenerateComponent::Listener { name, event } => {
-            let data = ComponentData::new(&name).with_event(event);
+            let data = ComponentData::new(&name)
+                .with_event(event)
+                .with_crate_name(read_crate_name());
             let content = engine.render("listener", &data)?;
             let dir = Path::new("src/app/listeners");
             fs::create_dir_all(dir)?;
-            let file_path = dir.join(format!("{}.rs", to_snake_case(&name)));
+            let module = to_snake_case(&name);
+            let file_path = dir.join(format!("{module}.rs"));
             write_file(&file_path, &content, "listener", &name)?;
+            register_module(dir, &module)?;
         }
         GenerateComponent::Job { name } => {
             generate_file(&engine, "job", &name, "src/app/jobs", None)?;
@@ -276,8 +310,10 @@ fn generate_file(
     let dir_path = Path::new(dir);
     fs::create_dir_all(dir_path)?;
 
-    let file_path = dir_path.join(format!("{}.rs", to_snake_case(name)));
-    write_file(&file_path, &content, template, name)
+    let module = to_snake_case(name);
+    let file_path = dir_path.join(format!("{module}.rs"));
+    write_file(&file_path, &content, template, name)?;
+    register_module(dir_path, &module)
 }
 
 fn generate_migration(engine: &TemplateEngine, name: &str) -> anyhow::Result<()> {
@@ -326,7 +362,7 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
     generate_file(engine, "service", name, "src/app/services", None)?;
     generate_file(engine, "dto", name, "src/app/http/requests", None)?;
 
-    let migration_name = format!("create_{}_table", to_snake_case(name));
+    let migration_name = create_table_migration_name(name);
     generate_migration(engine, &migration_name)?;
 
     generate_file(engine, "test", name, "tests", None)?;
@@ -360,9 +396,15 @@ fn generate_resource(engine: &TemplateEngine, name: &str, api: bool) -> anyhow::
     println!("    - Test:        tests/{}.rs", to_snake_case(name));
     println!();
     println!("    {}  Next steps:", style("→").cyan());
-    println!("    1. Add routes in src/routes/api.rs");
-    println!("    2. Register model in src/app/models/mod.rs");
-    println!("    3. Run: syntara db migrate");
+    let (module, table) = (to_snake_case(name), to_table_name(name));
+    println!("    1. Add routes in src/routes/api.rs (served under /api/v1):");
+    println!("         use crate::app::http::controllers::{module};");
+    println!("         .get(\"/{table}\", {module}::index)");
+    println!("         .post(\"/{table}\", {module}::store)");
+    println!("         .get(\"/{table}/:id\", {module}::show)");
+    println!("         .put(\"/{table}/:id\", {module}::update)");
+    println!("         .delete(\"/{table}/:id\", {module}::destroy)");
+    println!("    2. Run: syntara db migrate");
     println!();
 
     Ok(())

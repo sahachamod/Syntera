@@ -25,14 +25,25 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   it at all).
 - `syntara-cli/tests/generate_compiles.rs`: scaffolds a real project, runs
   one of every `syntara generate` component plus a `#[model]`-decorated
-  struct, wires up the manual module registrations the CLI's own output
-  asks for, and runs `cargo check --all-targets` against the result — a
+  struct, checks that each generated module was registered in its
+  `mod.rs`, and runs `cargo check --all-targets` against the result — a
   regression test for the class of bug fixed below, where generated code
   looked plausible but never compiled.
 - `syntara-macros/tests/macros.rs`: each macro exercised against the real
   downstream type it claims to implement (including a real axum request
   through a `#[guard]`-generated middleware function), not just checked
   for "compiles".
+- `syntara generate` adds `pub mod <name>;` to the target directory's
+  `mod.rs` itself (controllers, models, services, requests, middleware,
+  guards, events, listeners, jobs, mail, seeders, factories).
+- `syntara-orm`: `Model::uuid_primary_key()`. When it is true, `create`
+  generates the key if the data has none, and string ids are bound as
+  UUIDs. `#[model]` sets it for a `Uuid` (or `Option<Uuid>`) key field.
+- `syntara-orm`: `QueryBuilder::where_op`, `try_build_sql` and
+  `try_build_count_sql`, and `Value::Uuid`/`Value::DateTime`.
+- `syntara-orm/tests/postgres_integration.rs`: CRUD, soft-delete and query
+  placeholder tests against a real PostgreSQL server; they run when
+  `SYNTARA_TEST_POSTGRES_URL` is set.
 
 ### Changed
 - `syntara-core`: `router`, `request`, `response` and `middleware` moved under
@@ -100,6 +111,35 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `install.sh`: replace bash-only `${VAR:0:12}` substring syntax with
   POSIX-portable `cut`, since `/bin/sh` is `dash` (not bash) on most
   Debian/Ubuntu systems.
+- `syntara-core`: `SyntaraRouter::resource` registered its item routes as
+  `{id}` (axum 0.8 syntax), which axum 0.7 treats as a literal path, so
+  `GET`/`PUT`/`DELETE /<resource>/<id>` always returned 404. They now use
+  `:id`.
+- `syntara-orm`: on PostgreSQL, `create` failed for every model with
+  timestamps ("column created_at is of type timestamp with time zone but
+  expression is of type text"), and `find`/`update_record`/`delete_record`
+  failed for UUID keys ("operator does not exist: uuid = text"), because
+  timestamps and UUIDs were bound as text. They are now bound as native
+  values, and `NULL` is rendered as a SQL literal. The drivers also decode
+  `UUID`, `TIMESTAMP(TZ)`, `DATE`, `TIME` and `INT2` columns.
+- `syntara-orm`: a `WHERE` clause after an `IS NULL` condition got the
+  wrong `$n` placeholder number on PostgreSQL, so the query failed.
+- `syntara-orm`: an unknown `where_clause` operator silently became `=`;
+  it is now an error.
+- `syntara-orm`: `update_record` on PostgreSQL returns `NotFound` when no
+  row matches, like the other drivers.
+- `syntara generate`: PascalCase names were flattened (`BlogPost` became
+  `Blogpost`).
+- `install.ps1`: the Windows installer could finish without installing the
+  CLI. It assumed MSVC even when Rust uses the GNU toolchain (which needs
+  no Visual Studio), ignored `CARGO_HOME`, tried an unelevated silent
+  Visual Studio install that cannot succeed, and hid why the pre-built
+  download failed. It now detects the toolchain, uses `CARGO_HOME`, asks
+  for elevation through UAC, reports download errors, verifies the
+  download against `SHA256SUMS.txt`, and builds from the checkout when run
+  from a clone.
+- Release workflow: the Windows binary is linked with a static C runtime,
+  so it no longer needs the Visual C++ Redistributable.
 
 ## [0.2.3]
 

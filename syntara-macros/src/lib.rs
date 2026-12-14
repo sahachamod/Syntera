@@ -109,12 +109,53 @@ fn fillable_field_names(input: &DeriveInput) -> Vec<String> {
     }
 }
 
+/// Whether the struct's primary-key field is a `Uuid` (or `Option<Uuid>`).
+fn primary_key_is_uuid(input: &DeriveInput, pk: &str) -> bool {
+    let fields = match &input.data {
+        syn::Data::Struct(data) => match &data.fields {
+            syn::Fields::Named(fields) => &fields.named,
+            _ => return false,
+        },
+        _ => return false,
+    };
+    fields
+        .iter()
+        .find(|f| f.ident.as_ref().map(|i| i == pk).unwrap_or(false))
+        .map(|f| is_uuid_type(&f.ty))
+        .unwrap_or(false)
+}
+
+fn is_uuid_type(ty: &syn::Type) -> bool {
+    let syn::Type::Path(path) = ty else {
+        return false;
+    };
+    let Some(last) = path.path.segments.last() else {
+        return false;
+    };
+    if last.ident == "Uuid" {
+        return true;
+    }
+    if last.ident == "Option" {
+        if let syn::PathArguments::AngleBracketed(args) = &last.arguments {
+            if let Some(syn::GenericArgument::Type(inner)) = args.args.first() {
+                return is_uuid_type(inner);
+            }
+        }
+    }
+    false
+}
+
 /// Implements `syntara_orm::Model` (and, with `soft_deletes = true`,
 /// `syntara_orm::SoftDelete`) for a struct, so it doesn't need to be written
 /// by hand the way `syntara generate model` writes it. The struct must
 /// `#[derive(serde::Serialize, serde::Deserialize)]` itself (not added here,
 /// so it composes with other derives); `from_json`/`to_json` go through
 /// serde, so every field needs to round-trip through it.
+///
+/// A `Uuid` (or `Option<Uuid>`) primary key is detected and reported through
+/// `Model::uuid_primary_key`, so `create` generates the key when it is
+/// missing and lookups bind it as a UUID rather than as text (which
+/// PostgreSQL rejects for `uuid` columns).
 #[proc_macro_attribute]
 pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     let metas = match parse_attr_args(args) {
@@ -137,6 +178,13 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     let timestamps = args.timestamps.unwrap_or(true);
     let soft_deletes = args.soft_deletes.unwrap_or(false);
     let fillable = fillable_field_names(&input);
+    let uuid_primary_key = primary_key_is_uuid(&input, &pk).then(|| {
+        quote! {
+            fn uuid_primary_key() -> bool {
+                true
+            }
+        }
+    });
 
     let soft_delete_impl = soft_deletes.then(|| {
         quote! {
@@ -163,6 +211,8 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
             fn timestamps() -> bool {
                 #timestamps
             }
+
+            #uuid_primary_key
 
             fn from_json(data: serde_json::Value) -> syntara_core::prelude::OrmResult<Self> {
                 serde_json::from_value(data)

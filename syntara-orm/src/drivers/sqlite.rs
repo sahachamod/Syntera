@@ -31,6 +31,10 @@ fn bind_params<'q>(
             DatabaseValue::String(s) => query.bind(s.as_str()),
             DatabaseValue::Bytes(b) => query.bind(b.as_slice()),
             DatabaseValue::Json(j) => query.bind(j.to_string()),
+            // SQLite has no UUID/timestamp types; `Schema` declares these
+            // columns as TEXT, so store the text forms.
+            DatabaseValue::Uuid(u) => query.bind(u.to_string()),
+            DatabaseValue::DateTime(dt) => query.bind(dt.to_rfc3339()),
         };
     }
     query
@@ -73,9 +77,18 @@ fn sqlite_row_to_db_row(row: &sqlx::sqlite::SqliteRow) -> DatabaseRow {
                     .try_get::<String, _>(ordinal)
                     .ok()
                     .map(DatabaseValue::String),
+                // Columns declared TIMESTAMP/DATETIME hold text; normalize both
+                // what the ORM writes (RFC 3339) and `CURRENT_TIMESTAMP`
+                // (`YYYY-MM-DD HH:MM:SS`, UTC) so they deserialize into
+                // `DateTime<Utc>`. Unparseable text is kept as-is.
+                "DATETIME" => row.try_get::<String, _>(ordinal).ok().map(|s| {
+                    super::parse_datetime(&s)
+                        .map(DatabaseValue::DateTime)
+                        .unwrap_or(DatabaseValue::String(s))
+                }),
                 // Expressions (e.g. `COUNT(*)`) report no declared type ("NULL"),
-                // and custom column types (e.g. "DATETIME", "TIMESTAMP") aren't in
-                // the list above — probe in order instead of assuming a type.
+                // and other declared types aren't in the list above — probe in
+                // order instead of assuming a type.
                 _ => row
                     .try_get::<i64, _>(ordinal)
                     .ok()

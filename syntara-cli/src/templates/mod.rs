@@ -74,6 +74,7 @@ pub struct ComponentData {
     pub api_only: bool,
     pub css_framework: String,
     pub db_driver: String,
+    /// The project's library crate name (for `tests/` files that import it).
     pub crate_name: String,
 }
 

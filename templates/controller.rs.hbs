@@ -1,8 +1,8 @@
 // Expects a `{{PascalName}}` model at `src/app/models/{{snake_name}}.rs` — generated
 // for you by `syntara generate resource {{snake_name}}`. If you ran
-// `syntara generate controller` on its own, create that model first (or edit
-// the import below to point at an existing one) and register it with
-// `pub mod {{snake_name}};` in `src/app/models/mod.rs`.
+// `syntara generate controller` on its own, create that model first with
+// `syntara generate model {{snake_name}}` (which also registers it in
+// `src/app/models/mod.rs`), or edit the import below to point at an existing one.
 use syntara_core::prelude::*;
 use crate::app::models::{{snake_name}}::{{PascalName}};
 
