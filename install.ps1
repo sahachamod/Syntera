@@ -141,6 +141,23 @@ function Test-SyntaraExe([string]$Exe) {
     } catch { return $_.Exception.Message }
 }
 
+# Tag of the latest release, read from where github.com/<repo>/releases/latest
+# redirects to (.../releases/tag/<tag>). Unlike api.github.com this is not
+# limited to 60 requests an hour per IP address. $null when it fails.
+function Get-LatestReleaseTag([string]$Repo) {
+    try {
+        $response = Invoke-WebRequest -Uri "https://github.com/$Repo/releases/latest" -Method Head -UseBasicParsing -ErrorAction Stop
+        $uri = $null
+        if ($response.BaseResponse.ResponseUri) {
+            $uri = $response.BaseResponse.ResponseUri.AbsoluteUri                 # Windows PowerShell 5.1
+        } elseif ($response.BaseResponse.RequestMessage) {
+            $uri = $response.BaseResponse.RequestMessage.RequestUri.AbsoluteUri   # PowerShell 7
+        }
+        if ($uri -match '/releases/tag/([^/?#]+)') { return [uri]::UnescapeDataString($Matches[1]) }
+    } catch {}
+    return $null
+}
+
 # Downloads the latest release's Windows binary into $Dest, checks it against
 # the release's SHA256SUMS.txt and makes sure it starts. Prints why on failure.
 function Install-PrebuiltSyntara([string]$Dest) {
@@ -148,23 +165,52 @@ function Install-PrebuiltSyntara([string]$Dest) {
     $asset = "syntara-x86_64-pc-windows-msvc.zip"
     $work = Join-Path $env:TEMP ("syntara-install-" + [guid]::NewGuid().ToString("N"))
     try {
-        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing -ErrorAction Stop
-        $version = $release.tag_name
-        $names = @($release.assets | ForEach-Object { $_.name })
-        if ($names -notcontains $asset) {
+        # The API lists the release's files, but allows only 60 requests an hour
+        # per IP address, which everyone behind one office or school network
+        # shares. Without it, take the tag from the github.com redirect instead.
+        $version = $null
+        $names = $null
+        try {
+            $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -UseBasicParsing -ErrorAction Stop
+            $version = $release.tag_name
+            $names = @($release.assets | ForEach-Object { $_.name })
+        } catch {
+            WWarn "GitHub API request failed ($($_.Exception.Message)); downloading from github.com directly."
+            $version = Get-LatestReleaseTag $repo
+        }
+        if ($names -and $names -notcontains $asset) {
             WWarn "Release $version has no $asset (its release build may not have finished)."
             return $false
         }
 
         New-Item -ItemType Directory -Path $work -Force | Out-Null
-        $base = "https://github.com/$repo/releases/download/$version"
+        if ($version) {
+            $base = "https://github.com/$repo/releases/download/$version"
+            $label = $version
+        } else {
+            $base = "https://github.com/$repo/releases/latest/download"
+            $label = "latest"
+        }
         $zip = Join-Path $work $asset
-        WStep "Downloading Syntara $version ($asset)..."
+        WStep "Downloading Syntara $label ($asset)..."
         Invoke-WebRequest -Uri "$base/$asset" -OutFile $zip -UseBasicParsing -ErrorAction Stop
 
-        if ($names -contains "SHA256SUMS.txt") {
-            $sums = Join-Path $work "SHA256SUMS.txt"
-            Invoke-WebRequest -Uri "$base/SHA256SUMS.txt" -OutFile $sums -UseBasicParsing -ErrorAction Stop
+        # Without the API's file list, try SHA256SUMS.txt and fall back to an
+        # unverified install only when the release does not have one (404).
+        $sums = Join-Path $work "SHA256SUMS.txt"
+        $haveSums = $false
+        if (-not $names -or $names -contains "SHA256SUMS.txt") {
+            try {
+                Invoke-WebRequest -Uri "$base/SHA256SUMS.txt" -OutFile $sums -UseBasicParsing -ErrorAction Stop
+                $haveSums = $true
+            } catch {
+                $status = $null
+                if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+                if ($names -or $status -ne 404) { throw }
+            }
+        }
+
+        if ($haveSums) {
             $expected = $null
             foreach ($line in Get-Content $sums) {
                 $parts = $line.Trim() -split '\s+', 2
@@ -173,7 +219,7 @@ function Install-PrebuiltSyntara([string]$Dest) {
                 }
             }
             if (-not $expected) {
-                WErr "SHA256SUMS.txt of $version has no entry for $asset"
+                WErr "SHA256SUMS.txt of $label has no entry for $asset"
                 return $false
             }
             $actual = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLowerInvariant()
@@ -183,7 +229,7 @@ function Install-PrebuiltSyntara([string]$Dest) {
             }
             WOk "Checksum verified (SHA-256)"
         } else {
-            WWarn "Release $version publishes no SHA256SUMS.txt; the download is not checksum-verified"
+            WWarn "Release $label publishes no SHA256SUMS.txt; the download is not checksum-verified"
         }
 
         $extract = Join-Path $work "extract"
@@ -203,7 +249,7 @@ function Install-PrebuiltSyntara([string]$Dest) {
             Remove-Item $target -Force -ErrorAction SilentlyContinue
             return $false
         }
-        WOk "Syntara CLI $version installed (pre-built binary) -> $target"
+        WOk "Syntara CLI $label installed (pre-built binary) -> $target"
         return $true
     } catch {
         WWarn "Pre-built download failed: $($_.Exception.Message)"

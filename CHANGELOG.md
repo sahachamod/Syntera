@@ -138,6 +138,14 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   for elevation through UAC, reports download errors, verifies the
   download against `SHA256SUMS.txt`, and builds from the checkout when run
   from a clone.
+- `install.ps1`: the pre-built download depended on `api.github.com`, which
+  allows 60 unauthenticated requests an hour per IP address, so on a shared
+  office network it could fail and leave machines without Visual Studio
+  with no CLI at all. When the API fails, it now reads the latest release's
+  tag from github.com's `/releases/latest` redirect and downloads from there.
+- Generated projects pinned `syntara-core`/`syntara-macros` to `deae5f9`,
+  which predates the router, PostgreSQL and query-builder fixes above, so
+  new apps still had those bugs. They now pin `8c712a3`.
 - Release workflow: the Windows binary is linked with a static C runtime,
   so it no longer needs the Visual C++ Redistributable.
 
